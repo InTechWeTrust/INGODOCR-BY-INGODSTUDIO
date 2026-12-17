@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Copyright © 2026 INGODSTUDIO. SPDX-License-Identifier: BUSL-1.1. See LICENSE for the Additional Use Grant.
+# INGODOCR's pre-push: the machine-wide checks, then the quarantine list over every commit being pushed
+# (not only the newest), so a quarantined file in any commit's history is refused too.
+set -euo pipefail
+. "$(dirname "$0")/quarantine.sh"
+input="$(cat)"
+g="$(global_hook pre-push || true)"
+if [ -n "$g" ]; then printf '%s\n' "$input" | bash "$g" "$@" || exit 1; fi
+zero=0000000000000000000000000000000000000000
+while read -r _local_ref local_sha _remote_ref remote_sha; do
+  [ -z "${local_sha:-}" ] || [ "$local_sha" = "$zero" ] && continue
+  if [ "$remote_sha" = "$zero" ] || ! git cat-file -e "$remote_sha" 2>/dev/null; then
+    range=("$local_sha" --not --remotes)
+  else
+    range=("$remote_sha..$local_sha")
+  fi
+  { git log --name-only --format= "${range[@]}"; git ls-tree -r --name-only "$local_sha"; } | quarantine_check "push"
+done <<< "$input"

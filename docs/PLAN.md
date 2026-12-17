@@ -1007,7 +1007,7 @@ cold start, วินาที/หน้า (median/p95), หน้า/นาท
 | `tools/android-setup.ps1` ติดตั้ง JDK 17, Android SDK, NDK, Rust targets ลง `D:\Programs\Android` | `cargo tauri android init` ผ่าน |
 | `engine` บน Android: ลิงก์ ORT Android, รัน golden บน emulator, ลองกล้อง `getUserMedia` ใน WebView ของแอป | APK ทดลอง OCR ภาพในเครื่องได้ + ผลวัดบนมือถือจริง |
 | ยืนยัน PP-OCRv5 (zh-ja, ko) รันบน `engine/ppocr` ได้ | ผลทดลอง CJK |
-| คัดลอกงานวิจัยเข้า `docs/research/` + ADR-001 ถึง 003 | เอกสาร |
+| คัดลอกงานวิจัยเข้า `docs/research/` (เก็บในเครื่องเท่านั้น อยู่ในรายการกักกัน `.quarantine` ห้ามขึ้น git/GitHub) + ADR-001 ถึง 003 | เอกสาร |
 
 **ผ่านเมื่อ:** parity ตรงตามข้อ 19.1 ทั้งบนคอมและ Android emulator · มีตัวเลขวินาที/หน้าและ RAM จริง · รู้แล้วว่า GPU ช่วยโมเดลไหน · รู้แล้วว่ากล้องใช้ทางที่ 1 หรือ 2 (ข้อ 10.4)
 

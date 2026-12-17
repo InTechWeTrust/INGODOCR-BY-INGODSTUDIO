@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Copyright © 2026 INGODSTUDIO. SPDX-License-Identifier: BUSL-1.1. See LICENSE for the Additional Use Grant.
+# INGODOCR's pre-commit (git config core.hooksPath .githooks): the machine-wide checks, then the quarantine list.
+set -euo pipefail
+. "$(dirname "$0")/quarantine.sh"
+g="$(global_hook pre-commit || true)"
+if [ -n "$g" ]; then bash "$g" "$@" || exit 1; fi
+git diff --cached --name-only --diff-filter=ACMR | quarantine_check "commit"

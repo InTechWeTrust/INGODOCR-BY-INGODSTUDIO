@@ -35,11 +35,38 @@ fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
+/// `*` matches anything (folders too), case ignored: the rule `.quarantine` and its hooks use.
+fn glob(pattern: &[u8], name: &[u8]) -> bool {
+    match pattern.split_first() {
+        None => name.is_empty(),
+        Some((b'*', rest)) => (0..=name.len()).any(|i| glob(rest, &name[i..])),
+        Some((c, rest)) => name.first().is_some_and(|n| n.eq_ignore_ascii_case(c)) && glob(rest, &name[1..]),
+    }
+}
+
+/// Files git tracks that are on the quarantine list (they must never go into git or onto GitHub).
+fn quarantined(root: &Path) -> Result<Vec<String>> {
+    let Ok(list) = std::fs::read_to_string(root.join(".quarantine")) else { return Ok(Vec::new()) };
+    let patterns: Vec<String> = list
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .map(|l| if l.ends_with('/') { format!("{l}*") } else { l.to_string() })
+        .collect();
+    let out = std::process::Command::new("git").arg("ls-files").current_dir(root).output()?;
+    let tracked = String::from_utf8_lossy(&out.stdout).into_owned();
+    Ok(tracked
+        .lines()
+        .filter(|f| patterns.iter().any(|p| glob(p.as_bytes(), f.as_bytes())))
+        .map(|f| format!("{f}: on the quarantine list (.quarantine): remove it from git (git rm --cached)"))
+        .collect())
+}
+
 fn check() -> Result<()> {
     let root = root();
     let mut files = Vec::new();
     walk(&root, &mut files);
-    let mut problems = Vec::new();
+    let mut problems = quarantined(&root)?;
     let mut counted = 0;
     for f in &files {
         let rel = f.strip_prefix(&root).unwrap_or(f).to_string_lossy().replace('\\', "/");
@@ -54,7 +81,7 @@ fn check() -> Result<()> {
         let Ok(text) = std::fs::read_to_string(f) else { continue };
         counted += 1;
         let lines = text.lines().count();
-        if lines > MAX_LINES && !rel.starts_with("docs/research/") && !rel.starts_with("tests/golden/") {
+        if lines > MAX_LINES && !rel.starts_with("tests/golden/") {
             problems.push(format!("{rel}: {lines} lines (cap {MAX_LINES}): split it by concern"));
         }
         if ext == "rs" {
@@ -71,7 +98,7 @@ fn check() -> Result<()> {
     }
     if problems.is_empty() {
         println!(
-            "check: {counted} files ok (<= {MAX_LINES} lines, headers, no Python, programs only via crates/process)"
+            "check: {counted} files ok (<= {MAX_LINES} lines, headers, no Python, programs only via crates/process, nothing quarantined)"
         );
         return Ok(());
     }

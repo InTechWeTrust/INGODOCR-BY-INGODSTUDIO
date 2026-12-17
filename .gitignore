@@ -2,3 +2,10 @@ target/
 *.part
 /tests/out/
 resources/
+
+# quarantine (see .quarantine): research documents stay on this computer
+docs/research/
+*research*.md
+*research*.pdf
+*research*.docx
+*research*.txt

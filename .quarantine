@@ -1,0 +1,9 @@
+# Quarantine list: files that must never go into git or onto GitHub (owner, 18 Dec 2026). They stay on this
+# computer only. One pattern a line, `*` matches anything (folders too), a trailing `/` means the whole folder,
+# case does not matter. Checked by .githooks/pre-commit, .githooks/pre-push and `cargo xtask check`;
+# .gitignore keeps them out of `git add`.
+docs/research/
+*research*.md
+*research*.pdf
+*research*.docx
+*research*.txt
