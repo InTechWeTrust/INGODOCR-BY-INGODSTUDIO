@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/images/banner.png" alt="INGOD Studio: Research. Curate. Share."></p>
+
 # INGODOCR · by INGODSTUDIO
 
 > **ภาษาไทยอยู่ด้านบน ฉบับภาษาอังกฤษอยู่ด้านล่าง → [English version below](#english)**

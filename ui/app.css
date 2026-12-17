@@ -29,8 +29,9 @@ html.dark{
   --shadow:0 2px 6px #00000055;--shadow-pop:0 10px 40px -12px #000
 }
 .sidebar{background:var(--panel);border-right:1px solid var(--stroke);padding:22px 14px 16px;display:flex;flex-direction:column;gap:20px;min-height:0;overflow:auto}
-.brand{display:flex;gap:9px;align-items:center}
-.brand img{width:36px;height:36px;border-radius:10px;box-shadow:0 0 0 1px var(--stroke)}
+.brand{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.brand-logo{width:148px;height:auto;display:block}
+html.dark .brand-logo{background:#fcefdc;border-radius:10px;padding:6px 9px;box-sizing:content-box;width:130px}
 .brand-name{font-size:1.16rem;font-weight:800;letter-spacing:-.025em;line-height:1.2}
 .brand p{margin:0;color:var(--muted);font-size:.75rem;font-weight:650}
 .sidebar nav{display:grid;gap:3px;align-content:start;flex:1}
@@ -173,5 +174,5 @@ html.dark .godo-msg.me{color:#06101f}
 @keyframes blink{50%{opacity:.25}}
 
 @media (max-width:900px){.review{grid-template-columns:1fr}.lines{max-height:none}}
-@media (max-width:640px){.app{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}.sidebar{flex-direction:row;align-items:center;padding:8px 10px;gap:8px;overflow:auto}.sidebar nav{display:flex}.sidebar nav button{white-space:nowrap;padding:5px 9px;gap:6px}.side-foot,.brand p,.brand-name{display:none}.drop{min-height:130px;padding:22px 16px}.item{grid-template-columns:minmax(0,1fr)}.item .btns{justify-content:flex-start}}
+@media (max-width:640px){.app{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}.sidebar{flex-direction:row;align-items:center;padding:8px 10px;gap:8px;overflow:auto}.sidebar nav{display:flex}.sidebar nav button{white-space:nowrap;padding:5px 9px;gap:6px}.side-foot,.brand p,.brand-name{display:none}.brand-logo,html.dark .brand-logo{width:auto;height:30px}.drop{min-height:130px;padding:22px 16px}.item{grid-template-columns:minmax(0,1fr)}.item .btns{justify-content:flex-start}}
 @media (prefers-reduced-motion:reduce){.godo-panel{transition:none}.dots i{animation:none}}
