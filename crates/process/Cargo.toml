@@ -1,0 +1,15 @@
+[package]
+name = "ingod-process"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The only place INGODOCR starts other programs: no console window (CREATE_NO_WINDOW), and the whole process tree ends with the app (Job Object, KILL_ON_JOB_CLOSE)"
+
+[dependencies]
+anyhow.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation", "Win32_Security", "Win32_System_JobObjects",
+    "Win32_System_Diagnostics_ToolHelp", "Win32_System_Threading"
+] }

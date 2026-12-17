@@ -1,0 +1,31 @@
+[package]
+name = "ingodocr"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "INGODOCR: OCR for Thai, English and more, on CPU by default, with a GPU fast mode"
+
+[[bin]]
+name = "ingodocr"
+path = "src/main.rs"
+
+[features]
+default = []
+# Fast mode: DirectML on any DirectX 12 GPU.
+gpu = ["ingod-onnx/directml"]
+
+[dependencies]
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+ingod-contracts.workspace = true
+ingod-onnx.workspace = true
+ingod-imaging.workspace = true
+ingod-engine.workspace = true
+ingod-export.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Console",
+    "Win32_UI_WindowsAndMessaging"
+] }

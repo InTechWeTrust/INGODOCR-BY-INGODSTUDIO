@@ -1,0 +1,13 @@
+[package]
+name = "ingod-export"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "INGODOCR exports: searchable PDF, Markdown, DOCX, XLSX and TXT, written directly (no Office, no Python)"
+
+[dependencies]
+anyhow.workspace = true
+ingod-contracts.workspace = true
+ingod-imaging.workspace = true
+flate2 = "1"
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }

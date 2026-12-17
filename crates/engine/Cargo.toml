@@ -1,0 +1,15 @@
+[package]
+name = "ingod-engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "INGODOCR's OCR engines: OpenThai2.2-OCR-Text (Thai + English) ported to Rust, on ONNX Runtime"
+
+[dependencies]
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+ingod-contracts.workspace = true
+ingod-onnx.workspace = true
+ingod-imaging.workspace = true
+unicode-normalization = "0.1"

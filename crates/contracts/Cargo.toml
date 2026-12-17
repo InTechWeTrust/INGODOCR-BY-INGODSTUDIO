@@ -1,0 +1,9 @@
+[package]
+name = "ingod-contracts"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "INGODOCR data types shared by the engine, exports, the app, the CLI and GODO"
+
+[dependencies]
+serde.workspace = true

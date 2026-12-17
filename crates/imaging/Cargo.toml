@@ -1,0 +1,10 @@
+[package]
+name = "ingod-imaging"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "INGODOCR pictures: decoding and the few OpenCV-style operations the OCR pipeline needs, in plain Rust"
+
+[dependencies]
+anyhow.workspace = true
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp", "tiff", "webp"] }

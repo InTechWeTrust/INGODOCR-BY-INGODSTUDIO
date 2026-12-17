@@ -1,0 +1,36 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/contracts",
+    "crates/onnx",
+    "crates/imaging",
+    "crates/process",
+    "crates/engine",
+    "crates/export",
+    "src-tauri",
+    "xtask",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "BUSL-1.1"
+
+[workspace.dependencies]
+anyhow = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ingod-contracts = { path = "crates/contracts" }
+ingod-onnx = { path = "crates/onnx" }
+ingod-imaging = { path = "crates/imaging" }
+ingod-engine = { path = "crates/engine" }
+ingod-export = { path = "crates/export" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+strip = true
+
+[profile.dev.package."*"]
+opt-level = 2

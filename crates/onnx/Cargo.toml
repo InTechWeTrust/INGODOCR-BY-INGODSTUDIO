@@ -1,0 +1,15 @@
+[package]
+name = "ingod-onnx"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "ONNX Runtime for INGODOCR, linked in: one environment, CPU sessions, and GPU sessions when built with `directml`"
+
+[features]
+default = []
+# DirectML execution provider (any DirectX 12 GPU on Windows): the "fast" mode.
+directml = ["ort/directml"]
+
+[dependencies]
+anyhow.workspace = true
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "download-binaries", "api-31", "tls-native", "ndarray"] }
