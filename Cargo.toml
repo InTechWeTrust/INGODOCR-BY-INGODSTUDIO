@@ -7,6 +7,8 @@ members = [
     "crates/process",
     "crates/engine",
     "crates/export",
+    "crates/docio",
+    "crates/brain",
     "src-tauri",
     "xtask",
 ]
@@ -25,6 +27,8 @@ ingod-onnx = { path = "crates/onnx" }
 ingod-imaging = { path = "crates/imaging" }
 ingod-engine = { path = "crates/engine" }
 ingod-export = { path = "crates/export" }
+ingod-docio = { path = "crates/docio" }
+ingod-brain = { path = "crates/brain" }
 
 [profile.release]
 opt-level = 3

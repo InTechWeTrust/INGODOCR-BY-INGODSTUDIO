@@ -1,0 +1,63 @@
+<!doctype html>
+<!-- Copyright © 2026 INGODSTUDIO. SPDX-License-Identifier: BUSL-1.1. See LICENSE for the Additional Use Grant. -->
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ingodocr-Preview-V0.1.0</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="app" id="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <img src="icon.png" alt="">
+      <div><div class="brand-name">INGODOCR</div><p data-t="tagline"></p></div>
+    </div>
+    <nav>
+      <button data-view="home" class="active"><span class="ic">⌂</span><span data-t="nav_home"></span></button>
+      <button data-view="docs"><span class="ic">▤</span><span data-t="nav_docs"></span></button>
+      <button data-view="settings"><span class="ic">⚙</span><span data-t="nav_settings"></span></button>
+      <button class="nav-godo" id="nav-godo"><img src="godo.png" alt=""><span>GODO</span></button>
+    </nav>
+    <div class="side-foot">
+      <div><span class="dot" id="engine-dot"></span><span id="engine-text"></span></div>
+      <div class="row">
+        <select id="ui-lang" aria-label="language"><option value="th">ไทย</option><option value="en">English</option></select>
+        <button id="theme" class="small" aria-label="theme">◐</button>
+      </div>
+    </div>
+  </aside>
+  <main><div class="page" id="view"></div></main>
+</div>
+
+<button class="godo-fab" id="godo-fab" aria-label="GODO"><img src="godo.png" alt=""></button>
+<aside class="godo-panel" id="godo" aria-label="GODO">
+  <div class="godo-head">
+    <img src="godo.png" alt="">
+    <div class="godo-who"><span class="pet">โกโด GODO</span><small id="godo-brain"></small></div>
+    <button class="small" id="godo-new" data-t="godo_new"></button>
+    <button class="small" id="godo-close" aria-label="close">✕</button>
+  </div>
+  <div class="godo-privacy" id="godo-privacy" hidden data-t="godo_privacy"></div>
+  <div class="godo-lines" id="godo-lines"></div>
+  <div class="godo-approval" id="godo-approval" hidden>
+    <p id="godo-ask"></p>
+    <div class="row"><button class="primary" id="godo-yes" data-t="allow"></button><button id="godo-no" data-t="deny"></button></div>
+  </div>
+  <form class="godo-input" id="godo-form">
+    <textarea id="godo-text" rows="3"></textarea>
+    <div class="godo-row">
+      <label class="godo-auto"><input type="checkbox" id="godo-auto"><span data-t="autopilot"></span></label>
+      <button class="primary" type="submit" data-t="send"></button>
+    </div>
+  </form>
+</aside>
+
+<div class="toasts" id="toasts"></div>
+<script src="i18n.js"></script>
+<script src="app.js"></script>
+<script src="views.js"></script>
+<script src="godo.js"></script>
+</body>
+</html>

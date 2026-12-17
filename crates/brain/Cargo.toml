@@ -1,0 +1,13 @@
+[package]
+name = "ingod-brain"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "GODO's brain: a local OpenAI-compatible server, or the person's own ChatGPT plan (device sign-in)"
+
+[dependencies]
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+base64 = "0.22"
+reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "rustls", "form"] }

@@ -1,0 +1,1 @@
+{"desktop":{"identifier":"desktop","description":"INGODOCR main window: core events and the app's own commands only","local":true,"windows":["main"],"permissions":["core:default"]}}

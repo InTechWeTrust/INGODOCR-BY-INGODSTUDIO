@@ -14,6 +14,9 @@ default = []
 # Fast mode: DirectML on any DirectX 12 GPU.
 gpu = ["ingod-onnx/directml"]
 
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
 [dependencies]
 anyhow.workspace = true
 serde.workspace = true
@@ -23,6 +26,15 @@ ingod-onnx.workspace = true
 ingod-imaging.workspace = true
 ingod-engine.workspace = true
 ingod-export.workspace = true
+ingod-docio.workspace = true
+ingod-brain.workspace = true
+base64 = "0.22"
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-single-instance = "2"
+tiny_http = "0.12"
+qrcode = { version = "0.14", default-features = false, features = ["svg"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = [

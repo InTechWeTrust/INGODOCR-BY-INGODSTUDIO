@@ -2,6 +2,8 @@
 //! `ingodocr.exe --cli ...`: short commands, or one JSON request on stdin (as INGODVDO's CLI). Answers are JSON on
 //! stdout; errors are JSON on stderr. Exit codes: 0 done, 1 failed, 2 wrong arguments. See docs/CLI.md.
 
+use crate::core::Core;
+use crate::godo;
 use crate::ocr::{self, Job};
 use anyhow::{Context, Result, bail};
 use ingod_engine::Device;
@@ -13,8 +15,11 @@ use std::path::PathBuf;
 pub const HELP: &str = "INGODOCR - OCR for Thai and English (CPU by default, --fast for the GPU)
 
 Usage:
-  ingodocr.exe --cli ocr <picture>... [--to pdf,md,docx,xlsx,txt|all] [--out <folder>] [--merge] [--text] [--fast]
-  ingodocr.exe --cli formats | doctor | version
+  ingodocr.exe --cli ocr <pdf or picture>... [--to pdf,md,docx,xlsx,txt|all] [--out <folder>] [--merge] [--text] [--fast]
+  ingodocr.exe --cli formats | doctor | version | board
+  ingodocr.exe --cli godo <message>           (GODO, with the brain chosen in Settings)
+  ingodocr.exe --watch                        (read the hot folders without a window)
+  ingodocr.exe [files...]                     (open the window and read the files)
   ingodocr.exe --cli            (one JSON request on stdin, e.g. {\"op\":\"ocr\",\"files\":[\"a.png\"],\"to\":\"pdf\"})
   ingodocr.exe --version | --help
 
@@ -61,6 +66,8 @@ pub fn run(args: &[String]) -> Result<()> {
         "formats" => emit(&json!({ "ok": true, "formats": Format::ALL.map(|f| f.ext()) })),
         "version" => emit(&json!({ "ok": true, "version": env!("CARGO_PKG_VERSION") })),
         "doctor" => doctor(),
+        "godo" if args.len() > 1 => run_json(&json!({ "op": "godo", "message": args[1..].join(" ") })),
+        "board" => run_json(&json!({ "op": "board" })),
         other => Err(usage(format!("Unknown command '{other}'."))),
     }
 }
@@ -82,7 +89,7 @@ fn run_ocr(args: &[String]) -> Result<()> {
         }
     }
     if job.files.is_empty() {
-        return Err(usage("ocr needs at least one picture."));
+        return Err(usage("ocr needs at least one PDF or picture."));
     }
     emit(&ocr::run(&job, text)?)
 }
@@ -115,8 +122,54 @@ fn run_json(req: &Value) -> Result<()> {
         Some("formats") => run(&["formats".into()]),
         Some("version") => run(&["version".into()]),
         Some("doctor") => doctor(),
+        Some("godo") => {
+            let core = Core::open()?;
+            let session = req.get("session").and_then(Value::as_str);
+            let out = match (session, req.get("approve").and_then(Value::as_bool)) {
+                (Some(s), Some(yes)) => godo::approve(&core, s, yes),
+                _ => {
+                    let msg = req.get("message").and_then(Value::as_str).ok_or_else(|| usage("godo needs \"message\""))?;
+                    godo::message(&core, session, msg, req.get("autopilot").and_then(Value::as_bool))
+                }
+            };
+            emit(&json!({ "ok": out.outcome != "brain_trouble", "godo": out }))
+        }
+        Some("get_settings") => emit(&json!({ "ok": true, "settings": Core::open()?.settings() })),
+        Some("save_settings") => {
+            let core = Core::open()?;
+            let mut merged = serde_json::to_value(core.settings())?;
+            if let (Some(m), Some(new)) = (merged.as_object_mut(), req.get("settings").and_then(Value::as_object)) {
+                m.extend(new.clone());
+            }
+            emit(&json!({ "ok": true, "settings": core.save_settings(serde_json::from_value(merged)?)? }))
+        }
+        Some(op @ ("board" | "read_files" | "document" | "search" | "export" | "save_text" | "rename" | "cancel_job" | "delete_document")) => {
+            let core = Core::open()?;
+            let _ = op;
+            emit(&json!({ "ok": true, "result": godo::tool(&core, req)? }))
+        }
         Some(other) => bail!(Usage(format!("Unknown op '{other}'."))),
         None => Err(usage("The request needs \"op\".")),
+    }
+}
+
+/// `ingodocr.exe --watch`: the hot folders of the settings, without a window, until the process is stopped
+/// (for an office computer that receives a copier's scans). One line of JSON per finished job.
+pub fn watch() -> Result<()> {
+    let core = Core::open()?;
+    let folders = core.settings().hot_folders;
+    if folders.is_empty() {
+        bail!("No hot folders. Add one in the window (Settings), or: {{\"op\":\"save_settings\",\"settings\":{{\"hot_folders\":[\"D:\\\\Scans\"]}}}}");
+    }
+    emit(&json!({ "ok": true, "watching": folders }))?;
+    core.set_notify(std::sync::Arc::new(|event: &str, payload: Value| {
+        if event == "job" && matches!(payload["state"].as_str(), Some("done" | "failed" | "cancelled")) {
+            println!("{payload}");
+        }
+    }));
+    crate::folders::watch(std::sync::Arc::clone(&core));
+    loop {
+        std::thread::sleep(std::time::Duration::from_secs(3600));
     }
 }
 
@@ -124,9 +177,11 @@ fn run_json(req: &Value) -> Result<()> {
 fn doctor() -> Result<()> {
     let pack = ingod_engine::find_openthai();
     emit(&json!({
-        "ok": pack.is_some(),
+        "ok": pack.is_some() && ingod_docio::pdf_ready(),
         "version": env!("CARGO_PKG_VERSION"),
         "openthai_pack": pack.map(|p| p.display().to_string()),
+        "pdf_ready": ingod_docio::pdf_ready(),
+        "data": crate::store::data_dir().display().to_string(),
         "gpu_build": ingod_onnx::gpu_built(),
         "threads": ingod_onnx::threads(8),
         "formats": Format::ALL.map(|f| f.ext()),

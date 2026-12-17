@@ -72,9 +72,24 @@ pub fn render(doc: &DocumentResult, pages: &[Image], format: Format) -> Result<V
 }
 
 /// Writes `stem.<ext>` for every format into `dir`, each through a temporary file and a rename (no half-written
-/// files). Returns the paths written.
+/// files). Returns the paths written. The document's own source file is never overwritten: when `stem.<ext>` would
+/// be that file (a.pdf read and exported as PDF into the same folder), the exports are named `stem (OCR).<ext>`.
 pub fn write_all(doc: &DocumentResult, pages: &[Image], formats: &[Format], dir: &Path, stem: &str) -> Result<Vec<PathBuf>> {
     std::fs::create_dir_all(dir)?;
+    let source = std::fs::canonicalize(&doc.source_file).ok();
+    let hits_source = |stem: &str| {
+        formats.iter().any(|f| {
+            let p = dir.join(format!("{stem}.{}", f.ext()));
+            source.is_some() && std::fs::canonicalize(&p).ok() == source
+        })
+    };
+    let owned;
+    let stem = if hits_source(stem) {
+        owned = format!("{stem} (OCR)");
+        owned.as_str()
+    } else {
+        stem
+    };
     let mut out = Vec::new();
     for &f in formats {
         let path = dir.join(format!("{stem}.{}", f.ext()));
@@ -87,7 +102,7 @@ pub fn write_all(doc: &DocumentResult, pages: &[Image], formats: &[Format], dir:
 }
 
 /// XML text and attribute escaping, without the characters XML 1.0 forbids.
-pub(crate) fn xml_escape(s: &str) -> String {
+pub fn xml_escape(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for c in s.chars() {
         match c {

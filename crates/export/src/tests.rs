@@ -64,3 +64,17 @@ fn pdf_has_pages_text_and_image() {
     assert!(s.contains("/DCTDecode"));
     assert!(s.trim_end().ends_with("%%EOF"));
 }
+
+#[test]
+fn never_overwrites_the_source() {
+    use ingod_contracts::DocumentResult;
+    let dir = std::env::temp_dir().join(format!("ingodocr-src-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("scan.txt");
+    std::fs::write(&src, b"original").unwrap();
+    let doc = DocumentResult::new(src.display().to_string(), Vec::new());
+    let files = crate::write_all(&doc, &[], &[crate::Format::Txt, crate::Format::Md], &dir, "scan").unwrap();
+    assert_eq!(std::fs::read(&src).unwrap(), b"original");
+    assert!(files.iter().all(|f| f.file_name().unwrap().to_string_lossy().starts_with("scan (OCR).")), "{files:?}");
+    let _ = std::fs::remove_dir_all(dir);
+}

@@ -10,6 +10,8 @@ Code that came from another project, where it came from and what changed.
 | `crates/engine/src/openthai/*.rs`, `crates/engine/src/thai.rs` | iApp Technology, OpenThai2.2-OCR-Text `runtime/line_engine.py` and `runtime/thai_norm.py` (Apache-2.0) | ported to Rust; OpenVINO and dewarp paths left out (ONNX Runtime only; dewarp is off in the shipped config) |
 | `crates/engine/src/geom.rs` | written for INGODOCR, following OpenCV (`minAreaRect`, `fillPoly`, `findContours` hull) and Clipper 6.4.2 `ClipperOffset` (round joins) as pyclipper uses it | no code copied; behaviour matched and checked by the parity test |
 | `crates/imaging/src/{resize,warp}.rs` | written for INGODOCR, following OpenCV's `resize` (INTER_LINEAR fixed point, INTER_AREA), `warpPerspective`/`warpAffine` (INTER_CUBIC, 1/32-pixel table) | no code copied |
+| `crates/brain/src/chatgpt.rs` | INGODVDO 1.7.0 `crates/director/src/chatgpt.rs`, commit `43e1f89` | same device sign-in, token store and refresh, request headers and stream parsing; takes a conversation instead of a film brief, `originator: ingodocr`, no picture generation, sign-in kept in INGODOCR's data folder |
+| `ui/app.css` (palette, GODO panel), `ui/fonts/*`, `ui/godo.png` | INGODVDO 1.7.0 `ui/style.css`, `ui/godo.css`, `ui/look.css`, fonts and GODO picture | the same colours, fonts and GODO look rewritten as plain CSS for a screen without a build step |
 | `LICENSE`, `docs/LICENSE.th.md`, `robots.txt` | INGODVDO's, with the Media Production Grant rewritten as a Document Processing Grant | threshold (USD 100,000), grace period, change date rule and change license kept (owner decision, 17 Dec 2026) |
 
 ## Parity with the reference / ความตรงกับต้นฉบับ

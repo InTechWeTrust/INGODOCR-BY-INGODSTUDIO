@@ -1,0 +1,11 @@
+[package]
+name = "ingod-docio"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "INGODOCR inputs: pictures and PDF files as page pictures (PDF through PDFium), with the PDF's own text when it has one"
+
+[dependencies]
+anyhow.workspace = true
+ingod-imaging.workspace = true
+pdfium-render = { version = "0.8", default-features = false, features = ["thread_safe", "pdfium_latest"] }

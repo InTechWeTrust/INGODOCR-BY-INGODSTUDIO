@@ -1,0 +1,52 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "INGODOCR",
+  "version": "0.1.0",
+  "identifier": "com.ingodstudio.ingodocr",
+  "build": {
+    "frontendDist": "../ui"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "Ingodocr-Preview-V0.1.0",
+        "width": 1360,
+        "height": 860,
+        "center": true,
+        "minWidth": 420,
+        "minHeight": 560,
+        "dragDropEnabled": true,
+        "visible": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self' ipc: http://ipc.localhost; img-src 'self' data:"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/icon.ico"],
+    "resources": {
+      "../resources/pdfium/": "third-party/pdfium/",
+      "../resources/packs/": "packs/",
+      "../LICENSE": "LICENSE",
+      "../THIRD_PARTY_NOTICES.md": "THIRD_PARTY_NOTICES.md",
+      "../third-party/": "third-party/"
+    },
+    "publisher": "INGODSTUDIO",
+    "copyright": "© 2026 INGODSTUDIO",
+    "licenseFile": "../LICENSE",
+    "shortDescription": "OCR ภาษาไทยและอังกฤษในเครื่อง · Thai and English OCR on your computer",
+    "fileAssociations": [],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["Thai", "English"],
+        "displayLanguageSelector": false
+      }
+    }
+  }
+}

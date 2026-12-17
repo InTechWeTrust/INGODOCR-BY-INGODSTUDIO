@@ -3,9 +3,16 @@
 // to the pipe it was given, or to the terminal it was started from (console.rs).
 #![windows_subsystem = "windows"]
 
+mod app;
 mod cli;
 mod console;
+mod core;
+mod folders;
+mod godo;
 mod ocr;
+mod phone;
+mod settings;
+mod store;
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -22,6 +29,13 @@ fn main() {
             };
             std::process::exit(code);
         }
+        Some("--watch") => {
+            console::attach();
+            if let Err(e) = cli::watch() {
+                cli::print_error(&e);
+                std::process::exit(1);
+            }
+        }
         Some("--version") => {
             console::attach();
             println!("INGODOCR {}", env!("CARGO_PKG_VERSION"));
@@ -30,14 +44,15 @@ fn main() {
             console::attach();
             println!("{}", cli::HELP);
         }
-        Some(other) => {
-            console::attach();
-            eprintln!("Unknown argument {other}. Run ingodocr.exe --help.");
-            std::process::exit(2);
+        _ => {
+            // Files given to the program ("Open with", drag onto the icon) are read when the window opens.
+            let files: Vec<_> = args.iter().map(std::path::PathBuf::from).filter(|p| p.exists()).collect();
+            if files.len() < args.len() {
+                console::attach();
+                eprintln!("Unknown argument. Run ingodocr.exe --help.");
+                std::process::exit(2);
+            }
+            app::run(files);
         }
-        None => console::notice(
-            "INGODOCR",
-            "INGODOCR's window arrives in the next build (P1).\n\nToday INGODOCR works from the command line:\n  ingodocr.exe --cli ocr page.png --to pdf,docx\n\nSee docs\\CLI.md.",
-        ),
     }
 }

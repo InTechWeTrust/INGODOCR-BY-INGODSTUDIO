@@ -7,7 +7,7 @@ mod decode;
 mod resize;
 mod warp;
 
-pub use decode::{decode, encode_jpeg, load};
+pub use decode::{decode, encode_jpeg, encode_png, load};
 pub use resize::{resize_area, resize_linear};
 pub use warp::{Affine, Homography, perspective_transform, rotation_matrix, warp_affine_cubic, warp_perspective_cubic};
 

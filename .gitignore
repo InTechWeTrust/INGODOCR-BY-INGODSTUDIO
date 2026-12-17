@@ -1,3 +1,4 @@
 target/
 *.part
 /tests/out/
+resources/
