@@ -34,6 +34,12 @@ pub struct Rec {
     pub min_chars_latin: bool,
     pub junk_below: f64,
     pub junk_invalid: f64,
+    /// Standard PaddleOCR input (colour, no clean-up) for a stock PP-OCR recognizer; OpenThai's own reads grey,
+    /// flattened crops.
+    pub plain: bool,
+    /// Adds a space between two characters when the space class reached this probability in the frames between
+    /// them (0 = off; for recognizers that rarely output the space themselves).
+    pub space_hint: f64,
 }
 
 #[derive(Clone, Debug)]
@@ -86,6 +92,11 @@ pub struct Config {
     pub judge9_file: String,
     pub judge9_threshold: f64,
     pub low_memory: bool,
+    /// Thai clean-up of every reading (canonical order, script fixes). Off for the CJK packs.
+    pub thai_text: bool,
+    /// Text may run in columns (Chinese, Japanese): tall boxes are columns read top to bottom, right to left, and
+    /// the page is never turned for them.
+    pub vertical_text: bool,
 }
 
 impl Default for Config {
@@ -116,6 +127,8 @@ impl Default for Config {
                 min_chars_latin: false,
                 junk_below: 0.0,
                 junk_invalid: 1.0,
+                plain: false,
+                space_hint: 0.0,
             },
             ori: Ori { enabled: true, sample: 8, flip_below: 0.8, flip_margin: 0.15, deskew_above: 2.5 },
             marks: Marks {
@@ -135,6 +148,8 @@ impl Default for Config {
             judge9_file: String::new(),
             judge9_threshold: 0.95,
             low_memory: false,
+            thai_text: true,
+            vertical_text: false,
         }
     }
 }
@@ -239,6 +254,7 @@ impl Config {
                 ("min_chars_digits_height", &mut t.min_chars_digits_height),
                 ("junk_below", &mut t.junk_below),
                 ("junk_invalid", &mut t.junk_invalid),
+                ("space_hint", &mut t.space_hint),
             ] {
                 num(r, k, f);
             }
@@ -246,6 +262,7 @@ impl Config {
                 t.min_chars_digits = n.as_f64().map(|n| n as usize);
             }
             flag(r, "min_chars_latin", &mut t.min_chars_latin);
+            flag(r, "plain", &mut t.plain);
         }
         if let Some(o) = v.get("ori") {
             flag(o, "enabled", &mut self.ori.enabled);
@@ -289,6 +306,8 @@ impl Config {
             text(j9, "file", &mut self.judge9_file);
             num(j9, "threshold", &mut self.judge9_threshold);
         }
+        flag(v, "thai_text", &mut self.thai_text);
+        flag(v, "vertical_text", &mut self.vertical_text);
         if let Some(rt) = v.get("runtime") {
             flag(rt, "ort_low_memory", &mut self.low_memory);
         }

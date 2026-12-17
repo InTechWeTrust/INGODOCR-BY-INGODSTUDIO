@@ -45,7 +45,13 @@ impl OpenThai {
         let junk: Vec<bool> = (0..n)
             .map(|i| {
                 frag.contains(&i)
-                    || self.drop_reason(&self.clean_no_comma(&page.rec[i].0), page.rec[i].1, Some(geom::height(&page.boxes[i]) / hmed)).is_some()
+                    || self
+                        .drop_reason(
+                            &self.clean_no_comma(&page.rec[i].0),
+                            page.rec[i].1,
+                            Some(geom::height(&page.boxes[i]) / hmed),
+                        )
+                        .is_some()
             })
             .collect();
         if !junk.iter().any(|&j| j) || junk.iter().all(|&j| j) {
@@ -58,7 +64,16 @@ impl OpenThai {
             let b = page.boxes[a];
             let (wa, ha) = (geom::dist(b[1], b[0]), geom::dist(b[3], b[0]));
             if wa >= 1.0 && ha >= 0.5 * hmed {
-                frame.insert(a, Frame { o: b[0], u: geom::scale(geom::sub(b[1], b[0]), 1.0 / wa), v: geom::scale(geom::sub(b[3], b[0]), 1.0 / ha), w: wa, h: ha });
+                frame.insert(
+                    a,
+                    Frame {
+                        o: b[0],
+                        u: geom::scale(geom::sub(b[1], b[0]), 1.0 / wa),
+                        v: geom::scale(geom::sub(b[3], b[0]), 1.0 / ha),
+                        w: wa,
+                        h: ha,
+                    },
+                );
             }
         }
         if frame.is_empty() {
@@ -157,7 +172,13 @@ impl OpenThai {
             // A speck taken for a mark must not change the line: on a page whose typeface floats its marks, letters
             // may change but never a digit; anywhere else only marks may.
             let old = self.clean_no_comma(&page.rec[a].0);
-            if mc.keep_base && (if floating { thai::digits(&new) != thai::digits(&old) } else { thai::base(&new) != thai::base(&old) }) {
+            if mc.keep_base
+                && (if floating {
+                    thai::digits(&new) != thai::digits(&old)
+                } else {
+                    thai::base(&new) != thai::base(&old)
+                })
+            {
                 continue;
             }
             page.boxes[a] = b;

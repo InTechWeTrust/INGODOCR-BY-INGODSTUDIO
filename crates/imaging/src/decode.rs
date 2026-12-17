@@ -57,7 +57,10 @@ pub fn encode_jpeg(img: &Image, quality: u8) -> Result<Vec<u8>> {
 
 /// Lossless PNG of a picture (kept pages of a document; the PDF export re-encodes them once).
 pub fn encode_png(img: &Image) -> Result<Vec<u8>> {
-    use image::{ExtendedColorType, ImageEncoder, codecs::png::{CompressionType, FilterType, PngEncoder}};
+    use image::{
+        ExtendedColorType, ImageEncoder,
+        codecs::png::{CompressionType, FilterType, PngEncoder},
+    };
     let mut out = Vec::new();
     let enc = PngEncoder::new_with_quality(&mut out, CompressionType::Fast, FilterType::Adaptive);
     if img.channels == 1 {

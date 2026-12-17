@@ -34,7 +34,10 @@ pub fn docx(doc: &DocumentResult) -> Result<Vec<u8>> {
                 if k > 0 {
                     body.push_str(&format!("<w:r>{run_props}<w:tab/></w:r>"));
                 }
-                body.push_str(&format!(r#"<w:r>{run_props}<w:t xml:space="preserve">{}</w:t></w:r>"#, xml_escape(cell)));
+                body.push_str(&format!(
+                    r#"<w:r>{run_props}<w:t xml:space="preserve">{}</w:t></w:r>"#,
+                    xml_escape(cell)
+                ));
             }
             body.push_str("</w:p>");
         }
@@ -125,7 +128,9 @@ pub fn xlsx(doc: &DocumentResult) -> Result<Vec<u8>> {
         }
     }
     let rel = |id: usize, kind: &str, target: &str| {
-        format!(r#"<Relationship Id="rId{id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/{kind}" Target="{target}"/>"#)
+        format!(
+            r#"<Relationship Id="rId{id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/{kind}" Target="{target}"/>"#
+        )
     };
     let ws = "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml";
     package(&[

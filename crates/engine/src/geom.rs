@@ -139,7 +139,8 @@ pub fn mean_in_quad(map: &[f32], w: usize, h: usize, q: &Quad) -> f64 {
     let (yl, yh) = y_range(q);
     let (x0, x1) = (clampi(xl.floor(), w), clampi(xh.ceil(), w));
     let (y0, y1) = (clampi(yl.floor(), h), clampi(yh.ceil(), h));
-    let pts: Vec<Pt> = q.iter().map(|p| [((p[0] - x0 as f64) as i64) as f64, ((p[1] - y0 as f64) as i64) as f64]).collect();
+    let pts: Vec<Pt> =
+        q.iter().map(|p| [((p[0] - x0 as f64) as i64) as f64, ((p[1] - y0 as f64) as i64) as f64]).collect();
     let (mut sum, mut count) = (0.0f64, 0usize);
     let (bw, bh) = (x1 - x0 + 1, y1 - y0 + 1);
     let pmin = pts.iter().map(|p| p[1]).fold(f64::INFINITY, f64::min).max(0.0) as i64;

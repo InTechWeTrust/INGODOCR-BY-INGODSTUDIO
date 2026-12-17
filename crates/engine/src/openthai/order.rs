@@ -34,6 +34,49 @@ pub fn page_skew(boxes: &[Quad]) -> f64 {
     if angles.is_empty() { 0.0 } else { median(&angles) }
 }
 
+/// A page set in columns (Chinese, Japanese): at least two boxes, and more tall boxes than wide ones.
+pub fn columns_page(boxes: &[Quad]) -> bool {
+    let tall = boxes.iter().filter(|b| geom::height(b) >= 1.5 * geom::width(b).max(1.0)).count();
+    let wide = boxes.iter().filter(|b| geom::width(b) >= 1.5 * geom::height(b).max(1.0)).count();
+    tall >= 2 && tall > wide
+}
+
+/// Reading order of a page set in columns, one box a row: headings above the columns first (top to bottom), then the
+/// columns right to left (a column's pieces top to bottom), then what lies below them.
+pub fn column_order(boxes: &[Quad]) -> Vec<Vec<usize>> {
+    let ext: Vec<Ext> = boxes.iter().map(|b| ext_of(b)).collect();
+    let tall: Vec<usize> = (0..boxes.len()).filter(|&i| ext[i].3 - ext[i].2 >= ext[i].1 - ext[i].0).collect();
+    let top = tall.iter().map(|&i| ext[i].2).fold(f64::INFINITY, f64::min);
+    let bottom = tall.iter().map(|&i| ext[i].3).fold(f64::NEG_INFINITY, f64::max);
+    let (mut above, mut below): (Vec<usize>, Vec<usize>) = (Vec::new(), Vec::new());
+    let mut cols: Vec<usize> = tall.clone();
+    for i in (0..boxes.len()).filter(|i| !tall.contains(i)) {
+        let mid = (ext[i].2 + ext[i].3) / 2.0;
+        if mid < top {
+            above.push(i);
+        } else if mid > bottom {
+            below.push(i);
+        } else {
+            cols.push(i);
+        }
+    }
+    let by_y =
+        |v: &mut Vec<usize>| v.sort_by(|&a, &b| ext[a].2.total_cmp(&ext[b].2).then(ext[a].0.total_cmp(&ext[b].0)));
+    by_y(&mut above);
+    by_y(&mut below);
+    // right to left by centre; two boxes sharing most of their width are one column, read top to bottom
+    cols.sort_by(|&a, &b| {
+        let (ea, eb) = (ext[a], ext[b]);
+        let shared = ea.1.min(eb.1) - ea.0.max(eb.0);
+        if shared > 0.5 * (ea.1 - ea.0).min(eb.1 - eb.0) {
+            ea.2.total_cmp(&eb.2)
+        } else {
+            (eb.0 + eb.1).total_cmp(&(ea.0 + ea.1))
+        }
+    });
+    above.into_iter().chain(cols).chain(below).map(|i| vec![i]).collect()
+}
+
 fn ext_of(points: &[[f64; 2]]) -> Ext {
     let mut e = (f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY);
     for p in points {
@@ -90,7 +133,9 @@ pub fn reading_order(boxes: &[Quad], angle: f64, texts: Option<&[String]>, rules
         full.sort_by(|&p, &q| cy[p].total_cmp(&cy[q]));
         let mut brows: Vec<Vec<usize>> = Vec::new();
         for i in full {
-            let joins = brows.last().is_some_and(|r| (cy[i] - mean(&r.iter().map(|&j| cy[j]).collect::<Vec<_>>())).abs() <= tol);
+            let joins = brows
+                .last()
+                .is_some_and(|r| (cy[i] - mean(&r.iter().map(|&j| cy[j]).collect::<Vec<_>>())).abs() <= tol);
             match brows.last_mut() {
                 Some(r) if joins => r.push(i),
                 _ => brows.push(vec![i]),
@@ -98,14 +143,13 @@ pub fn reading_order(boxes: &[Quad], angle: f64, texts: Option<&[String]>, rules
         }
         let mut centre: Vec<f64> = brows.iter().map(|r| mean(&r.iter().map(|&j| cy[j]).collect::<Vec<_>>())).collect();
         for i in small {
-            let near = centre
-                .iter()
-                .enumerate()
-                .map(|(k, c)| (k, (cy[i] - c).abs()))
-                .fold(None, |best: Option<(usize, f64)>, (k, d)| match best {
+            let near = centre.iter().enumerate().map(|(k, c)| (k, (cy[i] - c).abs())).fold(
+                None,
+                |best: Option<(usize, f64)>, (k, d)| match best {
                     Some((_, bd)) if bd <= d => best,
                     _ => Some((k, d)),
-                });
+                },
+            );
             match near {
                 Some((k, d)) if d <= tol + 0.5 * hs[i] => brows[k].push(i),
                 _ => {
@@ -188,7 +232,10 @@ impl Ctx<'_> {
 
     /// Two sides of a gutter that are prose columns, not a list read across or a list's columns.
     fn columns(&self, lcol: &[usize], rcol: &[usize], ext: &[Ext]) -> bool {
-        self.prose(lcol, ext) && self.prose(rcol, ext) && !self.numbered_across(lcol, rcol, ext) && !self.list_pair(lcol, rcol, ext)
+        self.prose(lcol, ext)
+            && self.prose(rcol, ext)
+            && !self.numbered_across(lcol, rcol, ext)
+            && !self.list_pair(lcol, rcol, ext)
     }
 
     /// Prose columns that a few full-width lines (a title, a footer, a caption) cross.
@@ -233,7 +280,8 @@ impl Ctx<'_> {
             let left: Vec<usize> = rest.iter().copied().filter(|&i| ext[i].1 <= g0).collect();
             let right: Vec<usize> = rest.iter().copied().filter(|&i| ext[i].0 >= g1).collect();
             let lcol: Vec<usize> = left.into_iter().filter(|&i| k == 0 || ext[i].0 >= runs[k - 1].1).collect();
-            let rcol: Vec<usize> = right.into_iter().filter(|&i| k == runs.len() - 1 || ext[i].1 <= runs[k + 1].0).collect();
+            let rcol: Vec<usize> =
+                right.into_iter().filter(|&i| k == runs.len() - 1 || ext[i].1 <= runs[k + 1].0).collect();
             if self.columns(&lcol, &rcol, ext) && best.is_none_or(|b| g1 - g0 > b.0) {
                 best = Some((g1 - g0, g0, g1));
             }
@@ -248,7 +296,8 @@ impl Ctx<'_> {
         for b in 0..=seps.len() {
             let blo = if b > 0 { cy(seps[b - 1]) } else { f64::NEG_INFINITY };
             let bhi = if b < seps.len() { cy(seps[b]) } else { f64::INFINITY };
-            let band: Vec<usize> = rest.iter().copied().filter(|&i| !mid.contains(&i) && blo < cy(i) && cy(i) <= bhi).collect();
+            let band: Vec<usize> =
+                rest.iter().copied().filter(|&i| !mid.contains(&i) && blo < cy(i) && cy(i) <= bhi).collect();
             let half = (g0 + g1) / 2.0;
             let sides = [
                 band.iter().copied().filter(|&i| cx(i) < half).collect::<Vec<_>>(),
@@ -291,7 +340,10 @@ impl Ctx<'_> {
         for &i in lcol {
             let Some(a) = thai::enumeration(&texts[i]) else { continue };
             let cy = (ext[i].2 + ext[i].3) / 2.0;
-            if rcol.iter().any(|&j| thai::enumeration(&texts[j]) == Some(a + 1) && ((ext[j].2 + ext[j].3) / 2.0 - cy).abs() <= 0.5 * self.hmed) {
+            if rcol.iter().any(|&j| {
+                thai::enumeration(&texts[j]) == Some(a + 1)
+                    && ((ext[j].2 + ext[j].3) / 2.0 - cy).abs() <= 0.5 * self.hmed
+            }) {
                 pairs += 1;
             }
         }
@@ -315,7 +367,10 @@ impl Ctx<'_> {
         }
         let (small, other) = if lcol.len() <= rcol.len() { (lcol, rcol) } else { (rcol, lcol) };
         let cy: Vec<f64> = other.iter().map(|&j| (ext[j].2 + ext[j].3) / 2.0).collect();
-        let facing = small.iter().filter(|&&i| cy.iter().any(|c| ((ext[i].2 + ext[i].3) / 2.0 - c).abs() <= 0.5 * self.hmed)).count();
+        let facing = small
+            .iter()
+            .filter(|&&i| cy.iter().any(|c| ((ext[i].2 + ext[i].3) / 2.0 - c).abs() <= 0.5 * self.hmed))
+            .count();
         let face = facing as f64 / small.len() as f64;
         let med_w = |col: &[usize]| median(&col.iter().map(|&i| ext[i].1 - ext[i].0).collect::<Vec<_>>());
         let wide = med_w(lcol).max(med_w(rcol)) / self.hmed;
@@ -338,14 +393,17 @@ impl Ctx<'_> {
             return false;
         }
         let widths: Vec<f64> = col.iter().map(|&i| ext[i].1 - ext[i].0).collect();
-        let span = col.iter().map(|&i| ext[i].1).fold(f64::NEG_INFINITY, f64::max) - col.iter().map(|&i| ext[i].0).fold(f64::INFINITY, f64::min);
+        let span = col.iter().map(|&i| ext[i].1).fold(f64::NEG_INFINITY, f64::max)
+            - col.iter().map(|&i| ext[i].0).fold(f64::INFINITY, f64::min);
         let filling = widths.iter().filter(|&&w| w >= 0.75 * span).count() as f64 / widths.len() as f64;
         if median(&widths) < 7.0 * self.hmed || filling < 0.35 {
             return false;
         }
         if let Some(texts) = self.texts {
             let chars: Vec<char> = col.iter().flat_map(|&i| texts[i].chars()).filter(|c| !c.is_whitespace()).collect();
-            if !chars.is_empty() && chars.iter().filter(|&&c| thai::is_digit(c)).count() as f64 > 0.3 * chars.len() as f64 {
+            if !chars.is_empty()
+                && chars.iter().filter(|&&c| thai::is_digit(c)).count() as f64 > 0.3 * chars.len() as f64
+            {
                 return false;
             }
             let mut distinct: Vec<&str> = col.iter().map(|&i| texts[i].trim()).collect();
@@ -369,7 +427,8 @@ mod tests {
 
     #[test]
     fn rows_top_to_bottom_left_to_right() {
-        let boxes = vec![quad(300.0, 100.0, 500.0, 130.0), quad(10.0, 102.0, 200.0, 131.0), quad(10.0, 10.0, 500.0, 40.0)];
+        let boxes =
+            vec![quad(300.0, 100.0, 500.0, 130.0), quad(10.0, 102.0, 200.0, 131.0), quad(10.0, 10.0, 500.0, 40.0)];
         let rows = reading_order(&boxes, 0.0, None, &super::super::config::Config::default().cols);
         assert_eq!(rows, vec![vec![2], vec![1, 0]]);
     }

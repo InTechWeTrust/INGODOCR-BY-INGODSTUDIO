@@ -68,7 +68,7 @@ function jobRow(j) {
   const pct = j.pages ? Math.round(100 * j.page / j.pages) : 0;
   return h('div', { class: 'item', 'data-job': j.id },
     h('div', {}, h('div', { class: 'name' }, j.name),
-      h('div', { class: 'meta' }, (j.pages ? `${j.page}/${j.pages} · ` : '') + (j.device || '') + (j.outputs.length ? ' · ' + j.outputs.length + ' ' + t('exported', { n: '' }).trim() : ''))),
+      h('div', { class: 'meta' }, (j.pages ? `${j.page}/${j.pages} · ` : '') + (j.lang && j.lang !== 'th' ? j.lang + ' · ' : '') + (j.device || '') + (j.outputs.length ? ' · ' + j.outputs.length + ' ' + t('exported', { n: '' }).trim() : ''))),
     h('div', { class: 'btns' }, h('span', { class: 'state ' + j.state }, t('st_' + j.state)),
       ACTIVE(j) ? h('button', { class: 'small', onclick: () => call('cancel_job', { id: j.id }) }, t('cancel')) : null,
       j.docs.length ? h('button', { class: 'small', onclick: () => go('review', j.docs[0]) }, t('view')) : null),
@@ -84,30 +84,52 @@ function docRow(d) {
     h('div', { class: 'btns' }, h('button', { class: 'small primary', onclick: () => go('review', d.id) }, t('view')),
       fmt('docx', 'Word'), fmt('xlsx', 'Excel'), fmt('pdf', 'PDF'),
       h('button', { class: 'small', onclick: () => copyDoc(d.id) }, t('copy')),
-      d.exports.length ? h('button', { class: 'small', onclick: () => call('show_in_folder', { path: d.exports[d.exports.length - 1] }).catch(fail) }, t('folder')) : null));
+      d.exports.length && !S.info.mobile ? h('button', { class: 'small', onclick: () => call('show_in_folder', { path: d.exports[d.exports.length - 1] }).catch(fail) }, t('folder')) : null));
 }
 
 function renderHome(root) {
   const drop = h('div', { class: 'drop', id: 'drop', tabindex: 0, onclick: pickFiles, onkeydown: (e) => e.key === 'Enter' && pickFiles() },
-    h('div', { class: 'ic' }, '⇣'), h('div', { class: 'big' }, t('drop_big')), h('div', { class: 'muted' }, t('drop_small')));
+    h('div', { class: 'ic' }, '⇣'), h('div', { class: 'big' }, t(S.info.mobile ? 'drop_big_phone' : 'drop_big')), S.info.mobile ? null : h('div', { class: 'muted' }, t('drop_small')));
   const jobs = S.jobs.slice().reverse().filter((j) => ACTIVE(j) || j.state === 'failed').slice(0, 30);
   root.append(h('h1', {}, t('home_title')), drop,
-    h('div', { class: 'actions' },
-      h('button', { class: 'primary', onclick: pickFiles }, t('open_files')),
-      h('button', { onclick: openPhone }, t('phone')),
-      h('button', { onclick: () => go('settings', 'hot') }, t('hot_folder'))),
+    S.info.mobile
+      ? h('div', { class: 'actions' },
+        h('button', { class: 'primary', onclick: () => pickOnPhone(false) }, t('open_files')),
+        h('button', { onclick: () => pickOnPhone(true) }, t('camera')))
+      : h('div', { class: 'actions' },
+        h('button', { class: 'primary', onclick: pickFiles }, t('open_files')),
+        h('button', { onclick: openPhone }, t('phone')),
+        h('button', { onclick: () => go('settings', 'hot') }, t('hot_folder'))),
+    langRow(),
     h('h2', {}, t('queue')), h('div', { class: 'list', id: 'jobs' }, jobs.length ? jobs.map(jobRow) : h('div', { class: 'empty' }, t('no_jobs'))),
     h('h2', {}, t('recent')), h('div', { class: 'list', id: 'recent' }, S.docs.length ? S.docs.slice(0, 12).map(docRow) : h('div', { class: 'empty' }, t('no_docs'))));
 }
 
 async function pickFiles() {
+  if (S.info.mobile) return pickOnPhone(false);
   try { await call('pick_files'); } catch (e) { fail(e); }
+}
+
+const base64Of = (file) => new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = bad; r.readAsDataURL(file); });
+
+// Android: the system's file picker or camera; the files come over as bytes (a picker gives no file paths there).
+function pickOnPhone(camera) {
+  const input = h('input', { type: 'file', accept: camera ? 'image/*' : 'image/*,application/pdf' });
+  input.multiple = !camera;
+  if (camera) input.setAttribute('capture', 'environment');
+  input.onchange = async () => {
+    for (const f of input.files) {
+      try { await call('paste_picture', { name: f.name || 'camera', data: await base64Of(f) }); } catch (e) { fail(e); }
+    }
+  };
+  input.click();
 }
 
 async function exportDoc(id, formats, quiet) {
   try {
     const files = await call('export_doc', { id, formats, folder: null });
-    if (!quiet) toast(t('exported', { n: files.length }) + '\n' + files.join('\n'), '', { list: [[t('open'), () => call('open_path', { path: files[0] }).catch(fail), true], [t('folder'), () => call('show_in_folder', { path: files[0] }).catch(fail)]] });
+    const acts = S.info.mobile ? [] : [[t('open'), () => call('open_path', { path: files[0] }).catch(fail), true], [t('folder'), () => call('show_in_folder', { path: files[0] }).catch(fail)]];
+    if (!quiet) toast(t('exported', { n: files.length }) + '\n' + files.join('\n'), '', { list: acts });
     await reloadDocs();
     return files;
   } catch (e) { fail(e); return []; }
@@ -162,8 +184,7 @@ document.addEventListener('paste', async (e) => {
   for (const item of e.clipboardData.items) {
     if (!item.type.startsWith('image/')) continue;
     const file = item.getAsFile();
-    const data = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.readAsDataURL(file); });
-    try { await call('paste_picture', { name: 'clipboard', data }); } catch (err) { fail(err); }
+    try { await call('paste_picture', { name: 'clipboard', data: await base64Of(file) }); } catch (err) { fail(err); }
     e.preventDefault();
     return;
   }
@@ -194,6 +215,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   await T.event.listen('job', (e) => onJob(e.payload));
   await T.event.listen('docs', () => reloadDocs());
   await T.event.listen('notice', (e) => toast(e.payload.kind === 'gpu_fallback' ? t('gpu_fallback') : e.payload.detail || String(e.payload.kind), e.payload.kind === 'error' ? 'error' : ''));
+  await T.event.listen('pack', (e) => onPack(e.payload));
   await T.event.listen('phone', (e) => { const g = $('#phone-got'); if (g) g.textContent = t('phone_got', { n: e.payload.received }); });
   try { await refresh(); } catch (e) { fail(e); }
   go('home');

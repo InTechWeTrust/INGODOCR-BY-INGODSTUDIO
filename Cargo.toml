@@ -9,6 +9,8 @@ members = [
     "crates/export",
     "crates/docio",
     "crates/brain",
+    "crates/packs",
+    "crates/net",
     "src-tauri",
     "xtask",
 ]
@@ -29,6 +31,8 @@ ingod-engine = { path = "crates/engine" }
 ingod-export = { path = "crates/export" }
 ingod-docio = { path = "crates/docio" }
 ingod-brain = { path = "crates/brain" }
+ingod-packs = { path = "crates/packs" }
+ingod-net = { path = "crates/net" }
 
 [profile.release]
 opt-level = 3

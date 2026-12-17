@@ -6,16 +6,18 @@
 
 ## ภาษาไทย
 
-**แอป OCR อ่านเอกสารภาษาไทยและอังกฤษ ทำงานในเครื่องของคุณเอง** พัฒนาโดย **[INGODSTUDIO · ingodstudio.com](https://ingodstudio.com)**
+**แอป OCR อ่านเอกสารภาษาไทย อังกฤษ จีน ญี่ปุ่น และเกาหลี ทำงานในเครื่องของคุณเอง** (Windows และ Android) พัฒนาโดย **[INGODSTUDIO · ingodstudio.com](https://ingodstudio.com)**
 เขียนด้วย Rust + Tauri ใช้ CPU เป็นค่าเริ่มต้น มีโหมดเร็วผ่านการ์ดจอ ไม่มี Python ส่งออกได้ PDF (ค้นหาได้), Word, Excel, Markdown และ TXT
 
-> **สถานะ: 0.1.0 · P1 (แอปบนคอม)** ตัวติดตั้ง 19.6 MB ใช้ได้ทันทีหลังติดตั้ง · Android, สแกนผ่านไดรเวอร์ Windows/eSCL
-> และภาษาจีน ญี่ปุ่น เกาหลี ตามมาตามแผนใน [docs/PLAN.md](docs/PLAN.md)
+> **สถานะ: 0.1.0 · P1** ตัวติดตั้ง Windows 19.7 MB และแอป Android (APK 55 MB) ใช้ได้ทันทีหลังติดตั้ง · ภาษาจีน ญี่ปุ่น เกาหลี
+> ดาวน์โหลดเมื่อเลือก · สแกนผ่านไดรเวอร์ Windows/eSCL และถ่ายรัวอัตโนมัติบนมือถือตามมาตามแผนใน [docs/PLAN.md](docs/PLAN.md)
 
 ### ทำอะไรได้
 
 - **อ่าน PDF และรูป** (pdf, png, jpg, bmp, tif, webp) ด้วย **OpenThai2.2-OCR-Text** ของ iApp Technology ที่พอร์ตมาเป็น Rust ทั้งหมด
   รู้เองว่าหน้ากลับหัว ตะแคง เอียง แยกคอลัมน์ได้ อ่านได้ตรงกับต้นฉบับ (ต่างกัน 1 ตัวจาก 3,083 ตัว)
+- **จีน (ตัวย่อ ตัวเต็ม) ญี่ปุ่น เกาหลี:** กดชิปภาษาแล้วดาวน์โหลดแพ็ก PaddlePaddle (20 MB / 13 MB, Apache-2.0, ตรวจ SHA-256) ครั้งเดียว
+  อ่านญี่ปุ่น/จีนแนวตั้งเรียงคอลัมน์ขวาไปซ้ายได้
 - **เร็ว:** ราว 0.1 วินาทีต่อหน้าบน CPU และเร็วขึ้นอีกในโหมด GPU (DirectML ใช้ได้กับการ์ดจอ DirectX 12 ทุกยี่ห้อ)
 - **ส่งออก 5 แบบ:** PDF ค้นหาได้ (ภาพเดิม + ข้อความที่มองไม่เห็นวางตรงคำ), Word, Excel (ตารางลงช่อง), Markdown, TXT
   และปุ่ม **คัดลอก** ที่วางลง Word หรือ Excel แล้วยังเป็นตาราง
@@ -24,6 +26,7 @@
 - **เครื่องถ่ายเอกสารและสแกนเนอร์:** ตั้ง "Scan to Folder" มาที่ **โฟลเดอร์รับสแกน** ไฟล์ใหม่ถูกอ่านและส่งออกเอง
   ใช้ได้กับเครื่องสำนักงานแทบทุกยี่ห้อโดยไม่ต้องลงไดรเวอร์
 - **มือถือ (iPhone และ Android):** สแกน QR บนจอ ถ่ายทีละหน้าแล้วส่งเข้าคอมเป็นเอกสารเดียว ไม่ต้องลงแอป
+- **แอป Android:** อ่านในมือถือเองทั้งหมด เปิดไฟล์หรือถ่ายรูป ส่งออก 5 แบบลง Documents/INGODOCR ([คู่มือข้อ 10](docs/MANUAL.md))
 - **โกโด (GODO):** สั่งงานด้วยภาษาไทยหรืออังกฤษ ใช้สมองในเครื่อง (LM Studio, llama.cpp, Ollama) หรือบัญชี ChatGPT ของคุณ
   สรุป แปล ส่งออก ค้นหา ทุกขั้นที่สำคัญถามก่อน · ไม่เลือกสมองก็ยังใช้ OCR ได้ครบ
 - **ไม่มีจอดำเด้ง** และ **ปิดหน้าต่าง = ปิดทุกอย่าง** (เซิร์ฟเวอร์มือถือ งานที่ค้าง และ WebView ปิดตามหมด)
@@ -34,6 +37,7 @@
 ### ติดตั้งและถอน
 
 ดับเบิลคลิก `INGODOCR_0.1.0_x64-setup.exe` (ติดตั้งให้ผู้ใช้คนเดียว ไม่ต้องใช้สิทธิ์ผู้ดูแล) แล้วเปิดใช้ได้เลย
+Android: แตะ `INGODOCR-android.apk` ในมือถือ (Android 7.0 ขึ้นไป ARM 64 บิต) ถอนแบบแอปทั่วไป
 ถอนผ่าน Windows → ตั้งค่า → แอป หรือ `uninstall.exe` ในโฟลเดอร์โปรแกรม ติ๊ก "ลบข้อมูลแอป" ถ้าจะลบเอกสารที่เก็บในแอปด้วย
 (ไฟล์ที่ส่งออกไว้ใน Documents\INGODOCR ไม่ถูกลบ)
 
@@ -44,6 +48,9 @@
 cargo build --release -p ingodocr --features gpu  # ตัวโปรแกรม (CPU + GPU)
 cd src-tauri; cargo tauri build --features gpu    # ตัวติดตั้ง NSIS → target\release\bundle\nsis\
 ```
+
+Android (ไม่ต้องมี Android Studio): `.\tools\android-setup.ps1` แล้ว `-Packages` (คุณยอมรับไลเซนส์ SDK ของ Google เอง) →
+`.\tools\stage-android.ps1` (PDFium รุ่น Android ตรึง SHA-256) → `.\tools\build-android.ps1` → `target\INGODOCR-android.apk`
 
 เครื่องมือนักพัฒนา (ไม่มี Python): `cargo xtask check` (กติกาโค้ด: ไฟล์ละไม่เกิน 1,500 บรรทัด) · `cargo xtask bench` ·
 `cargo test --release --workspace` (รวมเทสต์ parity เทียบกับต้นฉบับ และเทสต์ทางมือถือตั้งแต่อัปโหลดจนได้เอกสาร)
@@ -61,17 +68,20 @@ OCR ภาษาไทยโดย **OpenThai2.2-OCR-Text ของ iApp Technol
 
 ## English
 
-**An OCR app for Thai and English documents that runs on your own computer**, by **[INGODSTUDIO · ingodstudio.com](https://ingodstudio.com)**.
+**An OCR app for Thai, English, Chinese, Japanese and Korean documents that runs on your own device** (Windows and Android), by **[INGODSTUDIO · ingodstudio.com](https://ingodstudio.com)**.
 Written in Rust + Tauri, CPU by default with a GPU fast mode, no Python. Exports a searchable PDF, Word, Excel,
 Markdown and TXT.
 
-> **Status: 0.1.0 · P1 (desktop app).** A 19.6 MB installer; works right after installing. Android, scanning through
-> Windows drivers / eSCL, and Chinese, Japanese and Korean follow the plan in [docs/PLAN.md](docs/PLAN.md).
+> **Status: 0.1.0 · P1.** A 19.7 MB Windows installer and an Android app (55 MB APK), both ready right after
+> installing. Chinese, Japanese and Korean download when picked. Scanning through Windows drivers / eSCL and hands-free
+> page capture on phones follow the plan in [docs/PLAN.md](docs/PLAN.md).
 
 ### What it does
 
 - **Reads PDF files and pictures** (pdf, png, jpg, bmp, tif, webp) with iApp Technology's **OpenThai2.2-OCR-Text**,
   ported to Rust in full: upside-down, sideways and skewed pages, columns; matches the reference (1 character in 3,083).
+- **Chinese (simplified, traditional), Japanese, Korean:** pick the language and download PaddlePaddle's pack once
+  (20 MB / 13 MB, Apache-2.0, SHA-256 checked); vertical Japanese/Chinese is read column by column, right to left.
 - **Fast:** about 0.1 s a page on the CPU, faster in GPU mode (DirectML, any DirectX 12 card).
 - **Five exports:** searchable PDF (the page picture with invisible text on each word), Word, Excel (tables in cells),
   Markdown, TXT, and a **Copy** button that pastes into Word or Excel as a table.
@@ -80,6 +90,8 @@ Markdown and TXT.
 - **Copiers and scanners:** point the machine's "Scan to Folder" at a **scan folder**; new files are read and exported
   on their own. Works with almost any office machine, no driver needed.
 - **Phones (iPhone and Android):** scan the QR code on screen, take the pages, send them as one document. No app to install.
+- **Android app:** reads on the phone itself; open files or take a picture; five exports into Documents/INGODOCR
+  ([manual §10](docs/MANUAL.md)).
 - **GODO:** give orders in Thai or English, with a brain on this computer (LM Studio, llama.cpp, Ollama) or your own
   ChatGPT account: summarise, translate, export, search; important steps ask first. OCR works fully with no brain.
 - **No console windows**, and **closing the window ends everything** (phone server, jobs, WebView).
@@ -89,7 +101,8 @@ User manual: **[docs/MANUAL.md](docs/MANUAL.md)**
 
 ### Install and uninstall
 
-Double-click `INGODOCR_0.1.0_x64-setup.exe` (per-user, no administrator rights) and open it. Uninstall from Windows
+Double-click `INGODOCR_0.1.0_x64-setup.exe` (per-user, no administrator rights) and open it. Android: tap
+`INGODOCR-android.apk` on the phone (Android 7.0 or newer, 64-bit ARM); uninstall it like any app. Uninstall from Windows
 Settings → Apps, or `uninstall.exe` in the program folder; tick "delete app data" to remove the documents kept in the
 app too (exports in Documents\INGODOCR stay).
 
@@ -100,6 +113,10 @@ app too (exports in Documents\INGODOCR stay).
 cargo build --release -p ingodocr --features gpu  # the program (CPU + GPU)
 cd src-tauri; cargo tauri build --features gpu    # the NSIS installer → target\release\bundle\nsis\
 ```
+
+Android (no Android Studio): `.\tools\android-setup.ps1`, then `-Packages` (you accept Google's SDK licences
+yourself) → `.\tools\stage-android.ps1` (Android PDFium, pinned SHA-256) → `.\tools\build-android.ps1` →
+`target\INGODOCR-android.apk`.
 
 Developer tasks (no Python): `cargo xtask check` (code rules: at most 1,500 lines a file) · `cargo xtask bench` ·
 `cargo test --release --workspace` (includes the parity test and an end-to-end phone upload test).

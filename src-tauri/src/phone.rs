@@ -54,7 +54,8 @@ pub fn start(core: Arc<Core>) -> Result<Pairing> {
         return Ok(r.pairing.clone());
     }
     let ip = lan_ip()?;
-    let server = Arc::new(tiny_http::Server::http((ip, 0)).map_err(|e| anyhow::anyhow!("cannot open the phone server: {e}"))?);
+    let server =
+        Arc::new(tiny_http::Server::http((ip, 0)).map_err(|e| anyhow::anyhow!("cannot open the phone server: {e}"))?);
     let port = server.server_addr().to_ip().map(|a| a.port()).context("no port")?;
     let token = key();
     let url = format!("http://{ip}:{port}/{token}");
@@ -86,10 +87,13 @@ fn serve(server: Arc<tiny_http::Server>, core: Arc<Core>, token: String) {
             (tiny_http::Method::Post, Some("/up")) => {
                 let name = query.split('&').find_map(|kv| kv.strip_prefix("name=")).unwrap_or("photo");
                 let mut body = Vec::new();
-                let r = req.as_reader().take(MAX_UPLOAD + 1).read_to_end(&mut body).map_err(anyhow::Error::from).and_then(|_| {
-                    anyhow::ensure!(body.len() as u64 <= MAX_UPLOAD, "over 60 MB");
-                    crate::folders::to_inbox(&core, name, &body)
-                });
+                let r =
+                    req.as_reader().take(MAX_UPLOAD + 1).read_to_end(&mut body).map_err(anyhow::Error::from).and_then(
+                        |_| {
+                            anyhow::ensure!(body.len() as u64 <= MAX_UPLOAD, "over 60 MB");
+                            crate::folders::to_inbox(&core, name, &body)
+                        },
+                    );
                 match r {
                     Ok(file) => {
                         batch.push(file);
@@ -129,7 +133,9 @@ fn html(body: &str) -> Reply {
 }
 
 fn text(code: u16, body: &str) -> Reply {
-    tiny_http::Response::from_data(body.as_bytes().to_vec()).with_status_code(code).with_header(header("text/plain; charset=utf-8"))
+    tiny_http::Response::from_data(body.as_bytes().to_vec())
+        .with_status_code(code)
+        .with_header(header("text/plain; charset=utf-8"))
 }
 
 const PAGE: &str = r#"<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -166,7 +172,12 @@ mod tests {
         let rest = url.strip_prefix("http://").unwrap();
         let (host, token) = rest.split_once('/').unwrap();
         let mut s = std::net::TcpStream::connect(host).unwrap();
-        write!(s, "POST /{token}{path} HTTP/1.1\r\nHost: {host}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len()).unwrap();
+        write!(
+            s,
+            "POST /{token}{path} HTTP/1.1\r\nHost: {host}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+            body.len()
+        )
+        .unwrap();
         s.write_all(body).unwrap();
         let mut out = String::new();
         s.read_to_string(&mut out).unwrap();

@@ -29,12 +29,19 @@ pub fn watch(core: Arc<Core>) {
                         continue;
                     }
                     let size = std::fs::metadata(&file).map(|m| m.len()).unwrap_or(0);
-                    let stable = size > 0 && sizes.get(&file) == Some(&size) && std::fs::OpenOptions::new().append(true).open(&file).is_ok();
+                    let stable = size > 0
+                        && sizes.get(&file) == Some(&size)
+                        && std::fs::OpenOptions::new().append(true).open(&file).is_ok();
                     sizes.insert(file.clone(), size);
                     if !stable {
                         continue;
                     }
-                    let req = Request { files: vec![file.clone()], origin: "folder".into(), move_to: Some(folder.join(DONE)), ..Default::default() };
+                    let req = Request {
+                        files: vec![file.clone()],
+                        origin: "folder".into(),
+                        move_to: Some(folder.join(DONE)),
+                        ..Default::default()
+                    };
                     if core.enqueue(req).is_ok() {
                         queued.insert(file);
                     }

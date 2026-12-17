@@ -1,0 +1,9 @@
+[package]
+name = "ingod-net"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The one place INGODOCR makes an HTTPS client (reqwest + rustls): the system checks certificates on Windows, the phone's own CA store on Android"
+
+[dependencies]
+reqwest = { version = "0.13", default-features = false, features = ["blocking", "rustls"] }

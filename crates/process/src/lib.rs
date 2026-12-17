@@ -13,11 +13,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-pub fn run(
-    cmd: &mut Command,
-    timeout: Duration,
-    mut cancelled: impl FnMut() -> Result<bool>,
-) -> Result<ExitStatus> {
+pub fn run(cmd: &mut Command, timeout: Duration, mut cancelled: impl FnMut() -> Result<bool>) -> Result<ExitStatus> {
     if cancelled()? {
         bail!("Cancelled before starting");
     }
@@ -26,15 +22,9 @@ pub fn run(
 }
 
 pub fn capture(cmd: &mut Command, timeout: Duration, limit: u64) -> Result<Vec<u8>> {
-    cmd.stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null());
+    cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
     let mut process = launch(cmd)?;
-    let pipe = process
-        .child
-        .stdout
-        .take()
-        .context("Cannot read process output")?;
+    let pipe = process.child.stdout.take().context("Cannot read process output")?;
     let reader = thread::spawn(move || {
         let mut out = Vec::new();
         pipe.take(limit + 1).read_to_end(&mut out)?;
@@ -42,14 +32,9 @@ pub fn capture(cmd: &mut Command, timeout: Duration, limit: u64) -> Result<Vec<u
     });
     let status = wait(&mut process, timeout, &mut || Ok(false));
     drop(process);
-    let out = reader
-        .join()
-        .map_err(|_| anyhow::anyhow!("Process reader failed"))??;
+    let out = reader.join().map_err(|_| anyhow::anyhow!("Process reader failed"))??;
     anyhow::ensure!(status?.success(), "Process returned an error");
-    anyhow::ensure!(
-        out.len() as u64 <= limit,
-        "Process output exceeded the limit"
-    );
+    anyhow::ensure!(out.len() as u64 <= limit, "Process output exceeded the limit");
     Ok(out)
 }
 
@@ -156,10 +141,7 @@ fn terminate(process: &mut OwnedProcess) -> Result<()> {
     #[cfg(windows)]
     {
         while !process.tree.is_empty()? {
-            anyhow::ensure!(
-                Instant::now() < deadline,
-                "Windows did not confirm process-tree exit"
-            );
+            anyhow::ensure!(Instant::now() < deadline, "Windows did not confirm process-tree exit");
             thread::sleep(Duration::from_millis(20));
         }
     }
@@ -168,13 +150,8 @@ fn terminate(process: &mut OwnedProcess) -> Result<()> {
 
 pub fn read_text(path: &Path, max_bytes: u64) -> Result<String> {
     let mut bytes = Vec::new();
-    File::open(path)?
-        .take(max_bytes + 1)
-        .read_to_end(&mut bytes)?;
-    anyhow::ensure!(
-        bytes.len() as u64 <= max_bytes,
-        "Process output is too large"
-    );
+    File::open(path)?.take(max_bytes + 1).read_to_end(&mut bytes)?;
+    anyhow::ensure!(bytes.len() as u64 <= max_bytes, "Process output is too large");
     Ok(String::from_utf8(bytes)?)
 }
 
@@ -194,25 +171,23 @@ mod windows {
     };
     use windows_sys::Win32::{
         Foundation::{
-            CloseHandle, ERROR_INVALID_PARAMETER, ERROR_MORE_DATA, HANDLE, INVALID_HANDLE_VALUE,
-            WAIT_OBJECT_0, WAIT_TIMEOUT,
+            CloseHandle, ERROR_INVALID_PARAMETER, ERROR_MORE_DATA, HANDLE, INVALID_HANDLE_VALUE, WAIT_OBJECT_0,
+            WAIT_TIMEOUT,
         },
         System::{
             Diagnostics::ToolHelp::{
-                CreateToolhelp32Snapshot, TH32CS_SNAPTHREAD, THREADENTRY32, Thread32First,
-                Thread32Next,
+                CreateToolhelp32Snapshot, TH32CS_SNAPTHREAD, THREADENTRY32, Thread32First, Thread32Next,
             },
             JobObjects::{
-                AssignProcessToJobObject, CreateJobObjectW, IsProcessInJob,
-                JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, JOBOBJECT_BASIC_ACCOUNTING_INFORMATION,
-                JOBOBJECT_BASIC_PROCESS_ID_LIST, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
-                JobObjectBasicAccountingInformation, JobObjectBasicProcessIdList,
-                JobObjectExtendedLimitInformation, QueryInformationJobObject,
-                SetInformationJobObject, TerminateJobObject,
+                AssignProcessToJobObject, CreateJobObjectW, IsProcessInJob, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+                JOBOBJECT_BASIC_ACCOUNTING_INFORMATION, JOBOBJECT_BASIC_PROCESS_ID_LIST,
+                JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectBasicAccountingInformation, JobObjectBasicProcessIdList,
+                JobObjectExtendedLimitInformation, QueryInformationJobObject, SetInformationJobObject,
+                TerminateJobObject,
             },
             Threading::{
-                OpenProcess, OpenThread, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE,
-                ResumeThread, THREAD_SUSPEND_RESUME, WaitForSingleObject,
+                OpenProcess, OpenThread, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE, ResumeThread,
+                THREAD_SUSPEND_RESUME, WaitForSingleObject,
             },
         },
     };
@@ -260,8 +235,7 @@ mod windows {
                 return Err(io::Error::last_os_error()).context("Configure process job object");
             }
             if unsafe { AssignProcessToJobObject(job.0, child.as_raw_handle()) } == 0 {
-                return Err(io::Error::last_os_error())
-                    .context("Attach owned process to job object");
+                return Err(io::Error::last_os_error()).context("Attach owned process to job object");
             }
             Ok(job)
         }
@@ -284,13 +258,11 @@ mod windows {
         }
 
         fn process_ids(&self) -> Result<Vec<usize>> {
-            const HEADER: usize = mem::offset_of!(JOBOBJECT_BASIC_PROCESS_ID_LIST, ProcessIdList)
-                / mem::size_of::<usize>();
+            const HEADER: usize =
+                mem::offset_of!(JOBOBJECT_BASIC_PROCESS_ID_LIST, ProcessIdList) / mem::size_of::<usize>();
             let mut buffer = vec![0_usize; HEADER + 16];
             loop {
-                let list = buffer
-                    .as_mut_ptr()
-                    .cast::<JOBOBJECT_BASIC_PROCESS_ID_LIST>();
+                let list = buffer.as_mut_ptr().cast::<JOBOBJECT_BASIC_PROCESS_ID_LIST>();
                 let status = unsafe {
                     QueryInformationJobObject(
                         self.0,
@@ -318,13 +290,8 @@ mod windows {
         fn open_members(&self) -> Result<Vec<OwnedHandle>> {
             let mut members = Vec::new();
             for pid in self.process_ids()? {
-                let raw = unsafe {
-                    OpenProcess(
-                        PROCESS_SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION,
-                        0,
-                        pid.try_into()?,
-                    )
-                };
+                let raw =
+                    unsafe { OpenProcess(PROCESS_SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, 0, pid.try_into()?) };
                 if raw.is_null() {
                     let error = io::Error::last_os_error();
                     if error.raw_os_error() == Some(ERROR_INVALID_PARAMETER as i32) {
@@ -335,8 +302,7 @@ mod windows {
                 let process = unsafe { OwnedHandle::from_raw_handle(raw) };
                 let mut in_job = 0;
                 if unsafe { IsProcessInJob(raw, self.0, &mut in_job) } == 0 {
-                    return Err(io::Error::last_os_error())
-                        .context("Check owned process membership");
+                    return Err(io::Error::last_os_error()).context("Check owned process membership");
                 }
                 if in_job != 0 {
                     members.push(process);
@@ -352,9 +318,7 @@ mod windows {
                 return Err(io::Error::last_os_error()).context("Terminate owned process tree");
             }
             for process in members? {
-                let remaining = deadline
-                    .saturating_duration_since(Instant::now())
-                    .as_millis();
+                let remaining = deadline.saturating_duration_since(Instant::now()).as_millis();
                 let timeout = u32::try_from(remaining).unwrap_or(u32::MAX - 1);
                 match unsafe { WaitForSingleObject(process.as_raw_handle(), timeout) } {
                     WAIT_OBJECT_0 => {}

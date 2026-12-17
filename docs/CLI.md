@@ -21,9 +21,11 @@ ingodocr.exe --cli ocr scan.pdf photo.jpg --to pdf,docx
 | `--text` | ใส่ข้อความที่อ่านได้ไว้ในคำตอบ JSON ด้วย |
 | `--fast` | ใช้การ์ดจอ (DirectML) เฉพาะบิลด์ที่มี GPU ค่าเริ่มต้นคือ CPU |
 | `--threads N` | จำนวนเธรด CPU |
+| `--lang th\|zh-ja\|ko` | ภาษาเอกสาร: `th` ไทย·อังกฤษ (ค่าเริ่ม), `zh-ja` จีน·ญี่ปุ่น·อังกฤษ (รวมแนวตั้ง), `ko` เกาหลี·อังกฤษ · ชื่ออื่นที่รับได้ เช่น `zh`, `ja`, `cjk`, `kr` · ภาษาที่ไม่รู้จักออกด้วยรหัส 2 |
 
-คำสั่งอื่น: `formats`, `doctor` (ตรวจแพ็กโมเดล PDFium และโฟลเดอร์ข้อมูล), `version`, `board` (คิวและเอกสารในแอป),
-`godo <ข้อความ>` (สั่งโกโดด้วยสมองที่เลือกไว้ในตั้งค่า)
+คำสั่งอื่น: `formats`, `doctor` (ตรวจแพ็กโมเดล แพ็กภาษา PDFium และโฟลเดอร์ข้อมูล), `version`, `board` (คิวและเอกสารในแอป),
+`godo <ข้อความ>` (สั่งโกโดด้วยสมองที่เลือกไว้ในตั้งค่า), `packs` (ภาษาที่มีและที่ติดตั้งแล้ว),
+`packs install zh-ja` / `packs install ko` (ดาวน์โหลดแพ็กภาษา ตรวจ SHA-256 ลงโฟลเดอร์ข้อมูลของแอป), `packs remove <ภาษา>`
 
 อื่น ๆ ที่ไม่ต้องใช้ `--cli`:
 
@@ -43,7 +45,8 @@ ingodocr.exe --cli ocr scan.pdf photo.jpg --to pdf,docx
 | `op` | ฟิลด์ | ผล |
 | --- | --- | --- |
 | `board` | — | คิวงานและเอกสารล่าสุด |
-| `read_files` | `files[]`, `merge`, `to[]` | อ่านเข้าแอป รอเสร็จ (ไม่เกิน 2 นาที) ส่งออกไปโฟลเดอร์ผลลัพธ์ |
+| `read_files` | `files[]`, `merge`, `to[]`, `lang` | อ่านเข้าแอป รอเสร็จ (ไม่เกิน 2 นาที) ส่งออกไปโฟลเดอร์ผลลัพธ์ · ไม่ใส่ `lang` = ภาษาในตั้งค่า |
+| `packs`, `install_pack`, `remove_pack` | — / `lang` | ภาษาเอกสารและแพ็ก / ดาวน์โหลดแพ็ก / ลบแพ็ก |
 | `document` | `id` | ข้อความของเอกสาร |
 | `search` | `query` | บรรทัดที่พบในทุกเอกสาร |
 | `export` | `id`, `to[]` | เขียนไฟล์ลงโฟลเดอร์ผลลัพธ์ |
@@ -62,6 +65,8 @@ ingodocr.exe --cli ocr scan.pdf photo.jpg --to pdf,docx
 
 ค้นหาตามลำดับ: ตัวแปร `INGODOCR_OPENTHAI` → `packs\OpenThai2.2-OCR-Text-20261127` ข้างโปรแกรม (ที่ตัวติดตั้งวางไว้) →
 `%LOCALAPPDATA%\INGODOCR\packs\OpenThai2.2-OCR-Text-20261127` · PDFium: `INGODOCR_PDFIUM` → ข้างโปรแกรม → `third-party\pdfium`
+แพ็กภาษา (`PP-OCRv6_small_rec`, `korean_PP-OCRv5_mobile_rec`): `packs` ในโฟลเดอร์ข้อมูลของแอป (ตั้ง `INGODOCR_PACKS` เพื่อใช้ที่อื่น)
+→ `packs` ข้างโปรแกรม แต่ละแพ็กใช้ `det.onnx` ของ OpenThai หาบรรทัด และมี `rec.onnx`, `rec_dict.txt`, `config.json`, LICENSE, NOTICE
 
 ### ไฟล์ที่ได้
 
@@ -96,9 +101,12 @@ ingodocr.exe --cli ocr scan.pdf photo.jpg --to pdf,docx
 | `--text` | include the read text in the JSON answer |
 | `--fast` | GPU (DirectML), in builds made with `--features gpu`; the default is CPU |
 | `--threads N` | CPU threads |
+| `--lang th\|zh-ja\|ko` | document language: `th` Thai·English (default), `zh-ja` Chinese·Japanese·English (vertical too), `ko` Korean·English · also `zh`, `ja`, `cjk`, `kr` · an unknown one exits with 2 |
 
-Other commands: `formats`, `doctor` (model pack, PDFium, data folder), `version`, `board` (the app's queue and
-documents), `godo <message>` (GODO with the brain chosen in Settings).
+Other commands: `formats`, `doctor` (model pack, language packs, PDFium, data folder), `version`, `board` (the app's
+queue and documents), `godo <message>` (GODO with the brain chosen in Settings), `packs` (the document languages and
+which are installed), `packs install zh-ja` / `packs install ko` (download a language pack, SHA-256 checked, into the
+app's data folder), `packs remove <language>`.
 
 Without `--cli`:
 
@@ -119,7 +127,8 @@ the answer is `{"ok":true,"result":...}`.
 | `op` | Fields | Does |
 | --- | --- | --- |
 | `board` | — | the queue and recent documents |
-| `read_files` | `files[]`, `merge`, `to[]` | reads into the app, waits (up to 2 minutes), exports into the output folder |
+| `read_files` | `files[]`, `merge`, `to[]`, `lang` | reads into the app, waits (up to 2 minutes), exports into the output folder · no `lang` = the settings' language |
+| `packs`, `install_pack`, `remove_pack` | — / `lang` | document languages and packs / download a pack / remove a pack |
 | `document` | `id` | a document's text |
 | `search` | `query` | matching lines in every document |
 | `export` | `id`, `to[]` | writes files into the output folder |
@@ -138,7 +147,9 @@ The app's data lives in `%LOCALAPPDATA%\com.ingodstudio.ingodocr` (set `INGODOCR
 
 Looked for in order: `INGODOCR_OPENTHAI` → `packs\OpenThai2.2-OCR-Text-20261127` beside the program (where the installer
 puts it) → `%LOCALAPPDATA%\INGODOCR\packs\OpenThai2.2-OCR-Text-20261127`. PDFium: `INGODOCR_PDFIUM` → beside the program →
-`third-party\pdfium`.
+`third-party\pdfium`. Language packs (`PP-OCRv6_small_rec`, `korean_PP-OCRv5_mobile_rec`): `packs` in the app's data
+folder (set `INGODOCR_PACKS` for another place) → `packs` beside the program. Each pack finds lines with OpenThai's
+`det.onnx` and holds `rec.onnx`, `rec_dict.txt`, `config.json`, LICENSE and NOTICE.
 
 ### Outputs
 

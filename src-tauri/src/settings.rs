@@ -14,6 +14,8 @@ pub struct Settings {
     pub ui_lang: String,
     /// "cpu" (normal) or "gpu" (fast mode; only offered in a GPU build).
     pub mode: String,
+    /// Document language: "th" (Thai + English), "zh-ja" (Chinese + Japanese + English), "ko" (Korean + English).
+    pub doc_lang: String,
     /// Formats written after each read, and the default of the export buttons.
     pub formats: Vec<String>,
     /// Write the formats as soon as a document is read.
@@ -37,6 +39,7 @@ impl Default for Settings {
         Self {
             ui_lang: "th".into(),
             mode: "cpu".into(),
+            doc_lang: "th".into(),
             formats: vec!["pdf".into(), "docx".into()],
             auto_export: true,
             output: default_output().display().to_string(),
@@ -51,14 +54,30 @@ impl Default for Settings {
 }
 
 /// Documents\INGODOCR (the person's own Documents folder).
+#[cfg(not(target_os = "android"))]
 pub fn default_output() -> PathBuf {
     let home = std::env::var_os("USERPROFILE").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
     home.join("Documents").join("INGODOCR")
 }
 
+/// Android: the phone's Documents/INGODOCR, which file managers show (Android 11 and newer let an app write its
+/// own files there); on older Android, or if it cannot be made, a folder in the app's own data.
+#[cfg(target_os = "android")]
+pub fn default_output() -> PathBuf {
+    let shared = PathBuf::from("/storage/emulated/0/Documents/INGODOCR");
+    if std::fs::create_dir_all(&shared).is_ok() {
+        return shared;
+    }
+    crate::store::data_dir().join("out")
+}
+
 impl Settings {
     pub fn load(root: &Path) -> Self {
-        std::fs::read(root.join("settings.json")).ok().and_then(|b| serde_json::from_slice::<Settings>(&b).ok()).unwrap_or_default().fixed()
+        std::fs::read(root.join("settings.json"))
+            .ok()
+            .and_then(|b| serde_json::from_slice::<Settings>(&b).ok())
+            .unwrap_or_default()
+            .fixed()
     }
 
     pub fn save(&self, root: &Path) -> Result<()> {
@@ -70,6 +89,7 @@ impl Settings {
         if !matches!(self.ui_lang.as_str(), "th" | "en") {
             self.ui_lang = "th".into();
         }
+        self.doc_lang = self.lang().id().to_string();
         if self.mode != "gpu" || !ingod_onnx::gpu_built() {
             self.mode = "cpu".into();
         }
@@ -91,6 +111,10 @@ impl Settings {
 
     pub fn formats(&self) -> Vec<Format> {
         self.formats.iter().filter_map(|f| Format::parse(f).ok()).collect()
+    }
+
+    pub fn lang(&self) -> ingod_engine::Lang {
+        ingod_engine::Lang::parse(&self.doc_lang).unwrap_or(ingod_engine::Lang::Th)
     }
 
     pub fn device(&self) -> ingod_engine::Device {

@@ -38,11 +38,7 @@ fn auth_file() -> Result<PathBuf> {
 }
 
 fn http(timeout: Duration) -> Result<reqwest::blocking::Client> {
-    Ok(reqwest::blocking::Client::builder()
-        .timeout(timeout)
-        .redirect(reqwest::redirect::Policy::none())
-        .user_agent(format!("INGODOCR/{}", env!("CARGO_PKG_VERSION")))
-        .build()?)
+    Ok(ingod_net::client().timeout(timeout).redirect(reqwest::redirect::Policy::none()).build()?)
 }
 
 /// A one-time sign-in code and where to enter it.
@@ -61,7 +57,9 @@ struct Tokens {
 }
 
 fn read_tokens() -> Result<Option<Tokens>> {
-    let Ok(text) = std::fs::read_to_string(auth_file()?) else { return Ok(None) };
+    let Ok(text) = std::fs::read_to_string(auth_file()?) else {
+        return Ok(None);
+    };
     let auth: Value = serde_json::from_str(&text).context("The saved ChatGPT sign-in is unreadable")?;
     let t = &auth["tokens"];
     let found = Tokens {
@@ -155,7 +153,10 @@ pub fn device_login(mut on_code: impl FnMut(&DeviceCode), mut cancelled: impl Fn
         std::thread::sleep(Duration::from_secs(2u64 << attempt));
     }
     let response = response.context("No answer from auth.openai.com")?;
-    ensure!(response.status().as_u16() != 429, "OpenAI is limiting sign-in requests right now. Wait a few minutes and connect again.");
+    ensure!(
+        response.status().as_u16() != 429,
+        "OpenAI is limiting sign-in requests right now. Wait a few minutes and connect again."
+    );
     ensure!(response.status().is_success(), "OpenAI refused the sign-in request ({})", response.status());
     let device: Value = response.json().context("Unreadable answer from auth.openai.com")?;
     let user_code = device["user_code"].as_str().or(device["usercode"].as_str()).unwrap_or("").to_owned();
@@ -177,7 +178,10 @@ pub fn device_login(mut on_code: impl FnMut(&DeviceCode), mut cancelled: impl Fn
             }
             std::thread::sleep(Duration::from_millis(200));
         }
-        ensure!(started.elapsed() < Duration::from_secs(LOGIN_SECONDS), "The code expired after 15 minutes. Connect again for a new code.");
+        ensure!(
+            started.elapsed() < Duration::from_secs(LOGIN_SECONDS),
+            "The code expired after 15 minutes. Connect again for a new code."
+        );
         let poll = match client
             .post(format!("{ISSUER}/api/accounts/deviceauth/token"))
             .json(&json!({"device_auth_id": device_auth_id, "user_code": user_code}))
@@ -192,7 +196,9 @@ pub fn device_login(mut on_code: impl FnMut(&DeviceCode), mut cancelled: impl Fn
         };
         blips = 0;
         match poll.status().as_u16() {
-            200 => break poll.json::<Value>().context("Unreadable answer from auth.openai.com")?,
+            200 => {
+                break poll.json::<Value>().context("Unreadable answer from auth.openai.com")?;
+            }
             403 | 404 => continue,
             status => bail!("OpenAI stopped the sign-in ({status}). Connect again."),
         }
@@ -230,11 +236,18 @@ fn access(force: bool) -> Result<Tokens> {
     }
     let response = http(Duration::from_secs(20))?
         .post(TOKEN_URL)
-        .form(&[("grant_type", "refresh_token"), ("refresh_token", tokens.refresh_token.as_str()), ("client_id", CLIENT_ID)])
+        .form(&[
+            ("grant_type", "refresh_token"),
+            ("refresh_token", tokens.refresh_token.as_str()),
+            ("client_id", CLIENT_ID),
+        ])
         .send()
         .context("Cannot reach auth.openai.com")?;
     ensure!(response.status().as_u16() != 429, "OpenAI is limiting requests right now. Try again in a few minutes.");
-    ensure!(response.status().is_success(), "The ChatGPT sign-in has expired. Connect the account again in Settings → GODO's brain.");
+    ensure!(
+        response.status().is_success(),
+        "The ChatGPT sign-in has expired. Connect the account again in Settings → GODO's brain."
+    );
     let fresh: Value = response.json().context("Unreadable tokens from auth.openai.com")?;
     let access_token = text_of(&fresh["access_token"]);
     ensure!(!access_token.is_empty(), "OpenAI gave no access token");
@@ -256,12 +269,20 @@ fn access(force: bool) -> Result<Tokens> {
 
 fn headers(request: reqwest::blocking::RequestBuilder, tokens: &Tokens) -> reqwest::blocking::RequestBuilder {
     let mut request = request.bearer_auth(&tokens.access_token).header("originator", "ingodocr");
-    let account = if tokens.account_id.is_empty() { account_id(&tokens.access_token, &tokens.id_token) } else { tokens.account_id.clone() };
+    let account = if tokens.account_id.is_empty() {
+        account_id(&tokens.access_token, &tokens.id_token)
+    } else {
+        tokens.account_id.clone()
+    };
     if !account.is_empty() {
         request = request.header("ChatGPT-Account-ID", account);
     }
     let auth = claims(&tokens.access_token)["https://api.openai.com/auth"].clone();
-    if let Some(r) = auth["chatgpt_data_residency"].as_str().or(auth["chatgpt_compute_residency"].as_str()).filter(|s| !s.trim().is_empty()) {
+    if let Some(r) = auth["chatgpt_data_residency"]
+        .as_str()
+        .or(auth["chatgpt_compute_residency"].as_str())
+        .filter(|s| !s.trim().is_empty())
+    {
         request = request.header("x-openai-internal-codex-residency", r.trim());
     }
     request
@@ -290,7 +311,11 @@ pub fn models() -> Result<Vec<String>> {
             .as_array()
             .into_iter()
             .flatten()
-            .filter(|m| m["visibility"].as_str().is_none_or(|v| !matches!(v.trim().to_ascii_lowercase().as_str(), "hide" | "hidden")))
+            .filter(|m| {
+                m["visibility"]
+                    .as_str()
+                    .is_none_or(|v| !matches!(v.trim().to_ascii_lowercase().as_str(), "hide" | "hidden"))
+            })
             .filter_map(|m| {
                 let id = text_of(&m["slug"]);
                 (!id.is_empty() && id.len() < 100).then(|| (m["priority"].as_i64().unwrap_or(10_000), id))
@@ -318,7 +343,8 @@ fn request_body(settings: &Settings, model: &str, messages: &[Message]) -> Value
             }
         }
     }
-    let effort = if matches!(settings.effort.as_str(), "low" | "medium" | "high") { settings.effort.as_str() } else { "low" };
+    let effort =
+        if matches!(settings.effort.as_str(), "low" | "medium" | "high") { settings.effort.as_str() } else { "low" };
     json!({
         "model": model,
         "instructions": instructions,
@@ -336,8 +362,12 @@ fn parse_stream(body: &str) -> Result<String> {
     let mut deltas = String::new();
     let mut done = None;
     for line in body.lines() {
-        let Some(data) = line.strip_prefix("data:").map(str::trim) else { continue };
-        let Ok(event) = serde_json::from_str::<Value>(data) else { continue };
+        let Some(data) = line.strip_prefix("data:").map(str::trim) else {
+            continue;
+        };
+        let Ok(event) = serde_json::from_str::<Value>(data) else {
+            continue;
+        };
         match event["type"].as_str().unwrap_or("") {
             "response.output_text.delta" => deltas.push_str(event["delta"].as_str().unwrap_or("")),
             "response.completed" | "response.done" => {
@@ -353,7 +383,10 @@ fn parse_stream(body: &str) -> Result<String> {
                 done = Some(text);
             }
             "response.failed" | "error" | "response.error" => {
-                let message = event["response"]["error"]["message"].as_str().or(event["error"]["message"].as_str()).unwrap_or("the model stopped");
+                let message = event["response"]["error"]["message"]
+                    .as_str()
+                    .or(event["error"]["message"].as_str())
+                    .unwrap_or("the model stopped");
                 bail!("ChatGPT could not answer: {}", message.chars().take(300).collect::<String>());
             }
             _ => {}
@@ -372,7 +405,8 @@ pub fn chat(settings: &Settings, messages: &[Message]) -> Result<String> {
     };
     let body = request_body(settings, &model, messages);
     let client = http(Duration::from_secs(600))?;
-    let response = send(|| client.post(format!("{BACKEND}/responses")).header("Accept", "text/event-stream").json(&body))?;
+    let response =
+        send(|| client.post(format!("{BACKEND}/responses")).header("Accept", "text/event-stream").json(&body))?;
     let status = response.status().as_u16();
     match status {
         200..=299 => {}

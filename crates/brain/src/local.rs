@@ -19,7 +19,7 @@ fn base(url: &str) -> Result<String> {
 }
 
 fn client(seconds: u64) -> Result<reqwest::blocking::Client> {
-    Ok(reqwest::blocking::Client::builder().timeout(Duration::from_secs(seconds)).no_proxy().build()?)
+    Ok(ingod_net::client().timeout(Duration::from_secs(seconds)).no_proxy().build()?)
 }
 
 pub fn models(url: &str) -> Result<Vec<String>> {
@@ -33,12 +33,19 @@ pub fn models(url: &str) -> Result<Vec<String>> {
 pub fn chat(settings: &Settings, messages: &[Message]) -> Result<String> {
     let url = base(&settings.local_url)?;
     let model = if settings.local_model.trim().is_empty() {
-        models(&url)?.into_iter().find(|m| chat_model(m)).context("The local brain lists no chat model; pick one in Settings")?
+        models(&url)?
+            .into_iter()
+            .find(|m| chat_model(m))
+            .context("The local brain lists no chat model; pick one in Settings")?
     } else {
         settings.local_model.trim().to_string()
     };
     let body = json!({ "model": model, "messages": messages, "temperature": 0.2, "stream": false });
-    let r = client(300)?.post(format!("{url}/chat/completions")).json(&body).send().context("The local brain did not answer")?;
+    let r = client(300)?
+        .post(format!("{url}/chat/completions"))
+        .json(&body)
+        .send()
+        .context("The local brain did not answer")?;
     if !r.status().is_success() {
         let detail: String = r.text().unwrap_or_default().chars().take(300).collect();
         bail!("The local brain refused the request: {detail}");
@@ -63,5 +70,7 @@ mod tests {
 /// Whether a listed id looks like a chat model (servers also list embedders, speech and picture engines).
 pub fn chat_model(id: &str) -> bool {
     let id = id.to_ascii_lowercase();
-    !["embed", "tts", "whisper", "asr", "tela", "comfy", "hold", "image", "video", "rerank"].iter().any(|w| id.contains(w))
+    !["embed", "tts", "whisper", "asr", "tela", "comfy", "hold", "image", "video", "rerank"]
+        .iter()
+        .any(|w| id.contains(w))
 }

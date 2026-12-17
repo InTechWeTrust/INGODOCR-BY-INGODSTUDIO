@@ -1879,6 +1879,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
+ "ingod-net",
  "reqwest",
  "serde",
  "serde_json",
@@ -1933,11 +1934,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "ingod-net"
+version = "0.1.0"
+dependencies = [
+ "reqwest",
+]
+
+[[package]]
 name = "ingod-onnx"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "ort",
+]
+
+[[package]]
+name = "ingod-packs"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "ingod-engine",
+ "ingod-net",
+ "reqwest",
+ "serde_json",
+ "sha2",
 ]
 
 [[package]]
@@ -1961,6 +1981,7 @@ dependencies = [
  "ingod-export",
  "ingod-imaging",
  "ingod-onnx",
+ "ingod-packs",
  "qrcode",
  "serde",
  "serde_json",
@@ -5498,6 +5519,7 @@ dependencies = [
  "ingod-engine",
  "ingod-imaging",
  "ingod-onnx",
+ "ingod-packs",
 ]
 
 [[package]]

@@ -59,7 +59,10 @@ fn load(core: &Core, id: &str) -> Session {
 }
 
 fn save(core: &Core, s: &Session) {
-    let _ = crate::store::write_atomic(&core.store.root().join("godo").join(format!("{}.json", s.id)), &serde_json::to_vec(s).unwrap_or_default());
+    let _ = crate::store::write_atomic(
+        &core.store.root().join("godo").join(format!("{}.json", s.id)),
+        &serde_json::to_vec(s).unwrap_or_default(),
+    );
 }
 
 /// A new message from the person.
@@ -79,10 +82,20 @@ pub fn message(core: &Arc<Core>, session: Option<&str>, text: &str, autopilot: O
 pub fn approve(core: &Arc<Core>, session: &str, yes: bool) -> Outcome {
     let mut s = load(core, session);
     let Some(call) = s.pending.take() else {
-        return Outcome { session: s.id, outcome: "replied".into(), steps: Vec::new(), reply: String::new(), pending: None };
+        return Outcome {
+            session: s.id,
+            outcome: "replied".into(),
+            steps: Vec::new(),
+            reply: String::new(),
+            pending: None,
+        };
     };
     let mut steps = vec![step("tool", describe(&call), None)];
-    let result = if yes { tool(core, &call).unwrap_or_else(|e| json!({ "error": format!("{e:#}") })) } else { json!({ "refused": "the person did not allow this step" }) };
+    let result = if yes {
+        tool(core, &call).unwrap_or_else(|e| json!({ "error": format!("{e:#}") }))
+    } else {
+        json!({ "refused": "the person did not allow this step" })
+    };
     steps.push(step("result", short(&result), Some(yes && result.get("error").is_none())));
     s.messages.push(Message::new("user", format!("TOOL RESULT {}", result)));
     let out = run(core, &mut s, steps);
@@ -133,14 +146,14 @@ fn run(core: &Arc<Core>, s: &mut Session, mut steps: Vec<Step>) -> Outcome {
 
 fn system_prompt(settings: &crate::settings::Settings) -> String {
     format!(
-        r#"You are GODO (โกโด), the assistant inside INGODOCR, an OCR app for Thai and English documents on the person's computer.
+        r#"You are GODO (โกโด), the assistant inside INGODOCR, an OCR app for Thai, English, Chinese, Japanese and Korean documents on the person's computer.
 Answer in the person's language (Thai or English), short and plain.
 You act only through these tools. To use one, answer with ONE JSON object and nothing else:
 {{"say": "<one short line to the person>", "tool": {{"op": "<name>", ...}}}}
 When you are done, answer {{"say": "<your answer>"}} (no tool).
 Tools:
 - board {{}}: the reading queue and the recent documents (ids, names, pages, unsure lines).
-- read_files {{"files": ["C:\\path\\a.pdf"], "merge": false, "to": ["pdf","docx"]}}: read pictures or PDF files; waits up to 2 minutes.
+- read_files {{"files": ["C:\\path\\a.pdf"], "merge": false, "to": ["pdf","docx"], "lang": "th"}}: read pictures or PDF files; waits up to 2 minutes. "lang": "th" (Thai+English), "zh-ja" (Chinese+Japanese), "ko" (Korean); leave it out for the settings' language ({lang}). Installed languages: {langs}.
 - document {{"id": "<doc id>"}}: the text of a read document (first {DOC_CHARS} characters).
 - search {{"query": "<words>"}}: find lines in every document.
 - export {{"id": "<doc id>", "to": ["pdf","md","docx","xlsx","txt"]}}: write files into the output folder.
@@ -151,14 +164,22 @@ Tools:
 Rules: never invent text that is not in a document; never change numbers, amounts, ID numbers or names when you correct OCR text; summaries and translations go to save_text as new files.
 Output folder: {out}. Default export formats: {fmts}."#,
         out = settings.output,
-        fmts = settings.formats.join(", ")
+        fmts = settings.formats.join(", "),
+        lang = settings.doc_lang,
+        langs = ingod_engine::Lang::ALL
+            .iter()
+            .filter(|l| ingod_engine::find_pack(**l).is_some())
+            .map(|l| l.id())
+            .collect::<Vec<_>>()
+            .join(", ")
     )
 }
 
 /// The "say" text and the tool call of an answer; a reply that is not JSON is plain text.
 fn parse(answer: &str) -> (String, Option<Value>) {
     let t = answer.trim();
-    let json = t.find('{').and_then(|a| t.rfind('}').map(|b| &t[a..=b])).and_then(|s| serde_json::from_str::<Value>(s).ok());
+    let json =
+        t.find('{').and_then(|a| t.rfind('}').map(|b| &t[a..=b])).and_then(|s| serde_json::from_str::<Value>(s).ok());
     match json {
         Some(v) if v.is_object() && (v.get("say").is_some() || v.get("tool").is_some()) => {
             let say = v["say"].as_str().unwrap_or("").trim().to_string();
@@ -231,7 +252,20 @@ pub fn tool(core: &Arc<Core>, call: &Value) -> Result<Value> {
                     bail!("{} was not found", f.display());
                 }
             }
-            let req = Request { files, origin: "godo".into(), merge: call["merge"].as_bool().unwrap_or(false), formats: Some(formats_of(call, core)?), ..Default::default() };
+            let lang = match call["lang"].as_str() {
+                Some(l) => Some(
+                    ingod_engine::Lang::parse(l).with_context(|| format!("unknown language '{l}': th, zh-ja or ko"))?,
+                ),
+                None => None,
+            };
+            let req = Request {
+                files,
+                origin: "godo".into(),
+                merge: call["merge"].as_bool().unwrap_or(false),
+                formats: Some(formats_of(call, core)?),
+                lang,
+                ..Default::default()
+            };
             let job = core.enqueue(req)?;
             let view = core.wait(job, Duration::from_secs(120)).context("the job disappeared")?;
             Ok(json!(view))
@@ -241,11 +275,17 @@ pub fn tool(core: &Arc<Core>, call: &Value) -> Result<Value> {
             let meta = core.store.meta(id)?;
             let text = core.store.load(id)?.text();
             let cut: String = text.chars().take(DOC_CHARS).collect();
-            Ok(json!({ "id": id, "name": meta.name, "pages": meta.pages, "unsure_lines": meta.unsure, "truncated": cut.len() < text.len(), "text": cut }))
+            Ok(
+                json!({ "id": id, "name": meta.name, "pages": meta.pages, "unsure_lines": meta.unsure, "truncated": cut.len() < text.len(), "text": cut }),
+            )
         }
         "search" => {
             let hits = core.store.search(call["query"].as_str().unwrap_or(""), 30);
-            Ok(json!(hits.into_iter().map(|(id, name, page, line)| json!({"id": id, "name": name, "page": page + 1, "line": line})).collect::<Vec<_>>()))
+            Ok(json!(
+                hits.into_iter()
+                    .map(|(id, name, page, line)| json!({"id": id, "name": name, "page": page + 1, "line": line}))
+                    .collect::<Vec<_>>()
+            ))
         }
         "export" => {
             let files = core.store.export(id()?, &formats_of(call, core)?, &core.settings().output_dir())?;
@@ -292,19 +332,38 @@ fn board(core: &Core) -> Value {
 /// GODO without a brain: a few plain commands.
 fn plain(core: &Arc<Core>, text: &str, steps: &mut Vec<Step>) -> String {
     let t = text.to_lowercase();
-    let files: Vec<PathBuf> = text.split(['"', '\n']).map(str::trim).filter(|p| p.len() > 3).map(PathBuf::from).filter(|p| p.is_file()).collect();
-    let fmts: Vec<Format> = Format::ALL.into_iter().filter(|f| t.contains(f.ext()) || (f.ext() == "docx" && t.contains("word")) || (f.ext() == "xlsx" && t.contains("excel"))).collect();
+    let files: Vec<PathBuf> = text
+        .split(['"', '\n'])
+        .map(str::trim)
+        .filter(|p| p.len() > 3)
+        .map(PathBuf::from)
+        .filter(|p| p.is_file())
+        .collect();
+    let fmts: Vec<Format> = Format::ALL
+        .into_iter()
+        .filter(|f| {
+            t.contains(f.ext())
+                || (f.ext() == "docx" && t.contains("word"))
+                || (f.ext() == "xlsx" && t.contains("excel"))
+        })
+        .collect();
     let call = if !files.is_empty() {
-        Some(json!({"op": "read_files", "files": files, "to": if fmts.is_empty() { core.settings().formats } else { fmts.iter().map(|f| f.ext().to_string()).collect() }}))
+        Some(
+            json!({"op": "read_files", "files": files, "to": if fmts.is_empty() { core.settings().formats } else { fmts.iter().map(|f| f.ext().to_string()).collect() }}),
+        )
     } else if t.contains("ส่งออก") || t.contains("export") {
-        core.store.list().first().map(|m| json!({"op": "export", "id": m.id, "to": fmts.iter().map(|f| f.ext()).collect::<Vec<_>>()}))
+        core.store
+            .list()
+            .first()
+            .map(|m| json!({"op": "export", "id": m.id, "to": fmts.iter().map(|f| f.ext()).collect::<Vec<_>>()}))
             .map(|mut c| {
                 if fmts.is_empty() {
                     c["to"] = json!(core.settings().formats);
                 }
                 c
             })
-    } else if ["คิว", "queue", "board", "สถานะ", "status", "เอกสาร"].iter().any(|w| t.contains(w)) {
+    } else if ["คิว", "queue", "board", "สถานะ", "status", "เอกสาร"].iter().any(|w| t.contains(w))
+    {
         Some(json!({"op": "board"}))
     } else {
         None
@@ -319,10 +378,24 @@ fn plain(core: &Arc<Core>, text: &str, steps: &mut Vec<Step>) -> String {
             match call["op"].as_str() {
                 Some("board") => {
                     let docs = v["documents"].as_array().map_or(0, Vec::len);
-                    let busy = v["jobs"].as_array().into_iter().flatten().filter(|j| matches!(j["state"].as_str(), Some("waiting" | "reading"))).count();
+                    let busy = v["jobs"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .filter(|j| matches!(j["state"].as_str(), Some("waiting" | "reading")))
+                        .count();
                     format!("มีงานค้าง {busy} งาน เอกสาร {docs} ฉบับ · {busy} jobs running, {docs} documents.")
                 }
-                Some("export") => format!("ส่งออกแล้ว · Exported:\n{}", v["files"].as_array().into_iter().flatten().filter_map(Value::as_str).collect::<Vec<_>>().join("\n")),
+                Some("export") => format!(
+                    "ส่งออกแล้ว · Exported:\n{}",
+                    v["files"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .filter_map(Value::as_str)
+                        .collect::<Vec<_>>()
+                        .join("\n")
+                ),
                 _ => format!("อ่านเสร็จ · Done: {} หน้า/pages", v["pages"]),
             }
         }

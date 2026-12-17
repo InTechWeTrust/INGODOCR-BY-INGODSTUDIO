@@ -53,7 +53,8 @@ fn glyphless_font() -> Vec<u8> {
     }
     let loca = vec![0u8; 6];
     let glyf = vec![0u8; 4];
-    let tables: [(&[u8; 4], Vec<u8>); 6] = [(b"glyf", glyf), (b"head", head), (b"hhea", hhea), (b"hmtx", hmtx), (b"loca", loca), (b"maxp", maxp)];
+    let tables: [(&[u8; 4], Vec<u8>); 6] =
+        [(b"glyf", glyf), (b"head", head), (b"hhea", hhea), (b"hmtx", hmtx), (b"loca", loca), (b"maxp", maxp)];
     let checksum = |d: &[u8]| -> u32 {
         d.chunks(4).fold(0u32, |s, c| {
             let mut w = [0u8; 4];
@@ -125,7 +126,10 @@ impl Pdf {
         for o in &self.offsets {
             self.buf.extend(format!("{o:010} 00000 n \n").as_bytes());
         }
-        self.buf.extend(format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n", self.offsets.len() + 1).as_bytes());
+        self.buf.extend(
+            format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n", self.offsets.len() + 1)
+                .as_bytes(),
+        );
         self.buf
     }
 }

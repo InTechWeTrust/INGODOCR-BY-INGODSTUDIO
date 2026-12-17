@@ -2,8 +2,8 @@
 //! ONNX Runtime (Microsoft, MIT) through the ort crate, linked into the app: no Python. Every model INGODOCR runs
 //! opens here. Ported from INGODVDO's `crates/onnx` (INGODVDO 1.7.0, commit 43e1f89); the GPU device is new.
 
-pub use ort;
 use anyhow::{Result, bail};
+pub use ort;
 use ort::{
     environment::Environment,
     session::{Session, builder::GraphOptimizationLevel},

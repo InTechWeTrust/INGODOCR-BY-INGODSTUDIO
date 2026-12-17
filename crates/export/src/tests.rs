@@ -4,7 +4,14 @@ use ingod_contracts::{Line, PageResult, Word};
 
 fn sample() -> DocumentResult {
     let q = |x0: f64, y0: f64, x1: f64, y1: f64| [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
-    let line = |t: &str, row: usize, quad| Line { text: t.into(), confidence: Some(0.98), row, quad, words: Vec::new(), flags: Vec::new() };
+    let line = |t: &str, row: usize, quad| Line {
+        text: t.into(),
+        confidence: Some(0.98),
+        row,
+        quad,
+        words: Vec::new(),
+        flags: Vec::new(),
+    };
     let mut first = line("ราคาสินค้า 1,250.75 บาท", 0, q(10.0, 10.0, 400.0, 40.0));
     first.words = vec![
         Word { text: "ราคาสินค้า".into(), confidence: 0.99, quad: q(10.0, 10.0, 200.0, 40.0) },

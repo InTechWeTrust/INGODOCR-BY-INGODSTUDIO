@@ -66,6 +66,10 @@ fn matches_reference_runtime() {
         }
     }
     let cer = total_edits as f64 / total_chars.max(1) as f64;
-    eprintln!("parity: {} pages, detector line count equal on {det_same}, text CER vs reference {:.4}", golden.len(), cer);
+    eprintln!(
+        "parity: {} pages, detector line count equal on {det_same}, text CER vs reference {:.4}",
+        golden.len(),
+        cer
+    );
     assert!(cer <= 0.01, "Rust output differs from the reference by {cer:.4} CER");
 }

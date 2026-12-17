@@ -60,6 +60,11 @@ static PDFIUM: OnceLock<std::result::Result<Mutex<Shared>, String>> = OnceLock::
 
 fn with_pdfium<T>(f: impl FnOnce(&Pdfium) -> Result<T>) -> Result<T> {
     let bound = PDFIUM.get_or_init(|| {
+        // Android: libpdfium.so is one of the app's own native libraries
+        #[cfg(target_os = "android")]
+        if let Ok(bindings) = Pdfium::bind_to_system_library() {
+            return Ok(Mutex::new(Shared(Pdfium::new(bindings))));
+        }
         for dir in pdfium_dirs() {
             let lib = Pdfium::pdfium_platform_library_name_at_path(&dir);
             if lib.is_file()

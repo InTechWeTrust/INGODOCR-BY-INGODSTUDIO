@@ -30,18 +30,26 @@ async fn blocking<T: Send + 'static>(f: impl FnOnce() -> anyhow::Result<T> + Sen
 
 static LOGIN_CANCEL: AtomicBool = AtomicBool::new(false);
 
+fn open_core() -> anyhow::Result<Arc<Core>> {
+    let core = Core::open()?;
+    let kept_days = core.settings().keep_days;
+    let _ = core.store.prune(kept_days);
+    Ok(core)
+}
+
 pub fn run(files: Vec<PathBuf>) {
-    let core = match Core::open() {
+    // Windows: the data folder is known before the window opens, so a problem shows as a message box.
+    #[cfg(desktop)]
+    let core = match open_core() {
         Ok(c) => c,
         Err(e) => {
             crate::console::notice("INGODOCR", &format!("INGODOCR cannot open its data folder:\n{e:#}"));
             return;
         }
     };
-    let kept_days = core.settings().keep_days;
-    let _ = core.store.prune(kept_days);
-    let started = Arc::clone(&core);
-    let result = tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(desktop)]
+    let builder = builder
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             if let Some(w) = app.get_webview_window("main") {
                 let _ = w.unminimize();
@@ -53,13 +61,24 @@ pub fn run(files: Vec<PathBuf>) {
                 let _ = queue_files(&core, files, "open");
             }
         }))
+        .manage(Arc::clone(&core));
+    let result = builder
         .plugin(tauri_plugin_dialog::init())
-        .manage(core)
         .setup(move |app| {
+            // Android: the data folder is the one the system gives the app, known only now.
+            #[cfg(mobile)]
+            let core = {
+                crate::mobile::prepare(&app.path().app_data_dir()?)?;
+                let core = open_core()?;
+                app.manage(Arc::clone(&core));
+                core
+            };
+            let started = core;
             let handle = app.handle().clone();
             started.set_notify(Arc::new(move |event: &str, payload: Value| {
                 let _ = handle.emit(event, payload);
             }));
+            #[cfg(desktop)]
             crate::folders::watch(Arc::clone(&started));
             if !files.is_empty() {
                 let _ = queue_files(&started, files.clone(), "open");
@@ -73,6 +92,7 @@ pub fn run(files: Vec<PathBuf>) {
             if payload.event() == tauri::webview::PageLoadEvent::Finished && FIRST.swap(false, Ordering::Relaxed) {
                 let w = webview.window();
                 let _ = w.show();
+                #[cfg(desktop)]
                 let _ = w.unminimize();
                 let _ = w.set_focus();
             }
@@ -86,15 +106,44 @@ pub fn run(files: Vec<PathBuf>) {
             }
         })
         .invoke_handler(tauri::generate_handler![
-            app_state, add_files, pick_files, pick_folder, paste_picture, cancel_job, list_docs, get_doc, page_preview, edit_line,
-            rename_doc, delete_doc, export_doc, copy_doc, open_path, show_in_folder, save_settings, search_docs, godo_send,
-            godo_approve, brain_models, brain_probe, chatgpt_login, chatgpt_cancel, chatgpt_logout, phone_start, phone_stop
+            app_state,
+            add_files,
+            pick_files,
+            pick_folder,
+            paste_picture,
+            cancel_job,
+            list_docs,
+            get_doc,
+            page_preview,
+            edit_line,
+            rename_doc,
+            delete_doc,
+            export_doc,
+            copy_doc,
+            open_path,
+            show_in_folder,
+            save_settings,
+            search_docs,
+            godo_send,
+            godo_approve,
+            brain_models,
+            brain_probe,
+            chatgpt_login,
+            chatgpt_cancel,
+            chatgpt_logout,
+            phone_start,
+            phone_stop,
+            packs_state,
+            pack_install,
+            pack_cancel,
+            pack_remove
         ])
         .build(tauri::generate_context!());
     match result {
         Ok(app) => app.run(|_, event| {
             if let tauri::RunEvent::Exit = event {
                 crate::phone::stop();
+                crate::packs::cancel();
                 LOGIN_CANCEL.store(true, Ordering::Relaxed);
             }
         }),
@@ -121,7 +170,10 @@ fn queue_files(core: &Arc<Core>, paths: Vec<PathBuf>, origin: &str) -> Res<Vec<u
         let r = Request { files, origin: origin.into(), merge: true, ..Default::default() };
         return Ok(vec![core.enqueue(r).map_err(anyerr)?]);
     }
-    files.into_iter().map(|f| core.enqueue(Request { files: vec![f], origin: origin.into(), ..Default::default() }).map_err(anyerr)).collect()
+    files
+        .into_iter()
+        .map(|f| core.enqueue(Request { files: vec![f], origin: origin.into(), ..Default::default() }).map_err(anyerr))
+        .collect()
 }
 
 fn walk(dir: &std::path::Path) -> Vec<PathBuf> {
@@ -145,6 +197,7 @@ fn app_state(core: Core_) -> Value {
     let signed = ingod_brain::chatgpt::signed_in();
     json!({
         "version": env!("CARGO_PKG_VERSION"),
+        "mobile": cfg!(mobile),
         "gpu_built": ingod_onnx::gpu_built(),
         "pdf_ready": ingod_docio::pdf_ready(),
         "pack": pack.map(|p| p.display().to_string()),
@@ -154,6 +207,7 @@ fn app_state(core: Core_) -> Value {
         "docs": core.store.list(),
         "chatgpt": { "signed_in": signed, "identity": ingod_brain::chatgpt::identity() },
         "phone": crate::phone::status(),
+        "packs": crate::packs::state(),
         "credit": ingod_engine::openthai::CREDIT,
     })
 }
@@ -175,12 +229,19 @@ async fn pick_files(app: tauri::AppHandle) -> Res<Vec<u64>> {
         return Ok(Vec::new());
     }
     let core = app.state::<Arc<Core>>();
-    queue_files(&core, picked.iter().map(|f| PathBuf::from(f.to_string())).collect(), "open")
+    queue_files(&core, picked.into_iter().filter_map(|f| f.into_path().ok()).collect(), "open")
 }
 
+/// A folder (Windows; Android has no folder picker here, its screen sends files as bytes through `paste_picture`).
 #[tauri::command]
 async fn pick_folder(app: tauri::AppHandle) -> Option<String> {
-    app.dialog().file().blocking_pick_folder().map(|f| f.to_string())
+    #[cfg(desktop)]
+    return app.dialog().file().blocking_pick_folder().map(|f| f.to_string());
+    #[cfg(mobile)]
+    {
+        let _ = app;
+        None
+    }
 }
 
 /// A picture from the clipboard (base64 from the screen).
@@ -188,7 +249,8 @@ async fn pick_folder(app: tauri::AppHandle) -> Option<String> {
 fn paste_picture(core: Core_, name: String, data: String) -> Res<u64> {
     let bytes = base64::engine::general_purpose::STANDARD.decode(data.trim()).map_err(err)?;
     let file = crate::folders::to_inbox(&core, &name, &bytes).map_err(anyerr)?;
-    core.enqueue(Request { files: vec![file], origin: "paste".into(), remove: true, ..Default::default() }).map_err(anyerr)
+    core.enqueue(Request { files: vec![file], origin: "paste".into(), remove: true, ..Default::default() })
+        .map_err(anyerr)
 }
 
 #[tauri::command]
@@ -229,11 +291,17 @@ fn delete_doc(core: Core_, id: String) -> Res<()> {
 }
 
 #[tauri::command]
-async fn export_doc(app: tauri::AppHandle, id: String, formats: Vec<String>, folder: Option<String>) -> Res<Vec<String>> {
+async fn export_doc(
+    app: tauri::AppHandle,
+    id: String,
+    formats: Vec<String>,
+    folder: Option<String>,
+) -> Res<Vec<String>> {
     let core = Arc::clone(&app.state::<Arc<Core>>());
     blocking(move || {
         let formats = formats.iter().map(|f| ingod_export::Format::parse(f)).collect::<anyhow::Result<Vec<_>>>()?;
-        let out = folder.filter(|f| !f.trim().is_empty()).map(PathBuf::from).unwrap_or_else(|| core.settings().output_dir());
+        let out =
+            folder.filter(|f| !f.trim().is_empty()).map(PathBuf::from).unwrap_or_else(|| core.settings().output_dir());
         Ok(core.store.export(&id, &formats, &out)?.iter().map(|p| p.display().to_string()).collect())
     })
     .await
@@ -311,11 +379,22 @@ fn save_settings(core: Core_, settings: Settings) -> Res<Settings> {
 
 #[tauri::command]
 fn search_docs(core: Core_, query: String) -> Value {
-    json!(core.store.search(&query, 100).into_iter().map(|(id, name, page, line)| json!({"id": id, "name": name, "page": page, "line": line})).collect::<Vec<_>>())
+    json!(
+        core.store
+            .search(&query, 100)
+            .into_iter()
+            .map(|(id, name, page, line)| json!({"id": id, "name": name, "page": page, "line": line}))
+            .collect::<Vec<_>>()
+    )
 }
 
 #[tauri::command]
-async fn godo_send(app: tauri::AppHandle, session: Option<String>, text: String, autopilot: Option<bool>) -> Res<Value> {
+async fn godo_send(
+    app: tauri::AppHandle,
+    session: Option<String>,
+    text: String,
+    autopilot: Option<bool>,
+) -> Res<Value> {
     let core = Arc::clone(&app.state::<Arc<Core>>());
     blocking(move || Ok(json!(crate::godo::message(&core, session.as_deref(), &text, autopilot)))).await
 }
@@ -380,4 +459,30 @@ fn phone_start(core: Core_) -> Res<Value> {
 #[tauri::command]
 fn phone_stop() {
     crate::phone::stop();
+}
+
+fn lang(id: &str) -> Res<ingod_engine::Lang> {
+    ingod_engine::Lang::parse(id).ok_or_else(|| format!("unknown language '{id}'"))
+}
+
+#[tauri::command]
+fn packs_state() -> Value {
+    crate::packs::state()
+}
+
+/// Starts a language pack download; "pack" events follow.
+#[tauri::command]
+fn pack_install(core: Core_, id: String) -> Res<()> {
+    crate::packs::start(&core, lang(&id)?).map_err(anyerr)
+}
+
+#[tauri::command]
+fn pack_cancel() {
+    crate::packs::cancel();
+}
+
+#[tauri::command]
+fn pack_remove(core: Core_, id: String) -> Res<Value> {
+    crate::packs::remove(&core, lang(&id)?).map_err(anyerr)?;
+    Ok(json!({ "packs": crate::packs::state(), "settings": core.settings() }))
 }

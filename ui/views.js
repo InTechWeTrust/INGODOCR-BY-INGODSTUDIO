@@ -55,7 +55,7 @@ async function renderReview(root, arg) {
       ['pdf', 'docx', 'xlsx', 'md', 'txt'].map((f) => h('button', { class: f === 'pdf' ? 'primary' : '', onclick: () => exportDoc(id, [f]) }, { pdf: 'PDF', docx: 'Word', xlsx: 'Excel', md: 'Markdown', txt: 'TXT' }[f])),
       h('button', { onclick: () => exportDoc(id, ['pdf', 'md', 'docx', 'xlsx', 'txt']) }, t('all5')),
       h('button', { onclick: () => copyDoc(id) }, t('copy')),
-      h('button', { onclick: () => call('show_in_folder', { path: S.settings.output }).catch(fail) }, t('folder'))));
+      S.info.mobile ? null : h('button', { onclick: () => call('show_in_folder', { path: S.settings.output }).catch(fail) }, t('folder'))));
 
   async function showPage() {
     const page = doc.pages[pageNo];
@@ -185,25 +185,27 @@ function renderSettings(root, focus) {
     h('div', { class: 'card field' }, h('div', { class: 'label' }, t('set_mode')), h('div', { class: 'choices' },
       radio('mode', 'cpu', t('mode_cpu'), s.mode === 'cpu', () => { s.mode = 'cpu'; }),
       gpu ? radio('mode', 'gpu', t('mode_gpu'), s.mode === 'gpu', () => { s.mode = 'gpu'; }) : h('span', { class: 'muted' }, t('mode_gpu_none')))),
+    packsCard(),
     h('div', { class: 'card field' }, h('div', { class: 'label' }, t('set_formats')),
       h('div', { class: 'choices' }, ['pdf', 'docx', 'xlsx', 'md', 'txt'].map((f) => box({ pdf: 'PDF', docx: 'Word (.docx)', xlsx: 'Excel (.xlsx)', md: 'Markdown', txt: 'TXT' }[f], s.formats.includes(f),
         (e) => { s.formats = s.formats.filter((x) => x !== f).concat(e.target.checked ? [f] : []); }))),
       box(t('set_auto'), s.auto_export, (e) => { s.auto_export = e.target.checked; }),
       box(t('set_merge'), s.merge_drops, (e) => { s.merge_drops = e.target.checked; })),
     h('div', { class: 'card field' }, h('div', { class: 'label' }, t('set_output')),
-      h('div', { class: 'row' }, out, h('button', { onclick: async () => { const f = await call('pick_folder'); if (f) { s.output = f; out.value = f; } } }, t('choose')),
-        h('button', { onclick: () => call('show_in_folder', { path: s.output }).catch(fail) }, t('open')))),
-    h('div', { class: 'card field', id: 'hot' }, h('div', { class: 'label' }, t('set_hot')), h('div', { class: 'muted' }, t('hot_help')), folders,
+      h('div', { class: 'row' }, out, S.info.mobile ? null : [h('button', { onclick: async () => { const f = await call('pick_folder'); if (f) { s.output = f; out.value = f; } } }, t('choose')),
+        h('button', { onclick: () => call('show_in_folder', { path: s.output }).catch(fail) }, t('open'))])),
+    S.info.mobile ? null : h('div', { class: 'card field', id: 'hot' }, h('div', { class: 'label' }, t('set_hot')), h('div', { class: 'muted' }, t('hot_help')), folders,
       h('div', {}, h('button', { onclick: async () => { const f = await call('pick_folder'); if (f && !s.hot_folders.includes(f)) { s.hot_folders.push(f); drawFolders(); } } }, t('add_folder')))),
     h('div', { class: 'card' }, brainBox),
     h('div', { class: 'card field' }, h('div', { class: 'label' }, t('set_keep')),
       h('input', { type: 'number', min: 0, max: 3650, value: s.keep_days, style: 'width:120px', onchange: (e) => { s.keep_days = Math.max(0, parseInt(e.target.value, 10) || 0); } })),
     h('div', { class: 'row' }, h('button', { class: 'primary', onclick: async () => {
-      try { await saveSettings(s); toast(t('saved')); await refresh(); updateGodoHead(); } catch (e) { /* shown */ }
+      try { await saveSettings(Object.assign(s, { doc_lang: S.settings.doc_lang })); toast(t('saved')); await refresh(); updateGodoHead(); } catch (e) { /* shown */ }
     } }, t('save'))),
     h('div', { class: 'card about' }, h('h3', {}, t('about')),
       h('p', {}, `INGODOCR ${S.info.version} · ${S.info.gpu_built ? 'CPU + GPU (DirectML)' : 'CPU'}`),
-      h('p', {}, S.info.credit), h('p', {}, 'PDFium (BSD-3-Clause / Apache-2.0) · ONNX Runtime (MIT) · Anuphan, Mali (OFL)'),
+      h('p', {}, S.info.credit), (S.info.packs || []).filter((p) => p.installed && !p.builtin).map((p) => h('p', {}, p.credit)),
+      h('p', {}, 'PDFium (BSD-3-Clause / Apache-2.0) · ONNX Runtime (MIT) · Anuphan, Mali (OFL)'),
       h('p', {}, t('license')), h('p', { class: 'muted' }, t('data_folder') + ': ' + S.info.data))));
   if (focus) setTimeout(() => document.getElementById(focus)?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 30);
 }

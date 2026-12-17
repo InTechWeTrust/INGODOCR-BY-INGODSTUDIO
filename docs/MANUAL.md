@@ -28,6 +28,20 @@
 > ครั้งแรกที่ใช้มือถือ Windows อาจถาม "อนุญาตให้ INGODOCR ใช้เครือข่าย" ให้กดอนุญาตเฉพาะ **เครือข่ายส่วนตัว**
 > เซิร์ฟเวอร์มือถือเปิดเฉพาะตอนกดปุ่ม ใช้รหัสสุ่มในลิงก์ และปิดเมื่อกด **ปิดการเชื่อมมือถือ** หรือปิดแอป
 
+#### ภาษาเอกสาร: ไทย จีน ญี่ปุ่น เกาหลี
+
+ใต้ปุ่มเปิดไฟล์มีแถว **ภาษาเอกสาร** กดเลือกภาษาของเอกสารที่จะอ่าน (ทุกภาษาอ่านภาษาอังกฤษปนได้)
+
+| ภาษา | โมเดล | ขนาด |
+| --- | --- | --- |
+| ไทย · อังกฤษ (ค่าเริ่ม) | OpenThai2.2-OCR-Text (iApp) มากับแอป | — |
+| จีน (ตัวย่อ ตัวเต็ม) · ญี่ปุ่น · อังกฤษ | PP-OCRv6_small_rec (PaddlePaddle) อ่านแนวตั้งได้ เรียงคอลัมน์จากขวาไปซ้าย | ดาวน์โหลด 20 MB ครั้งเดียว |
+| เกาหลี · อังกฤษ | korean_PP-OCRv5_mobile_rec (PaddlePaddle) | ดาวน์โหลด 13 MB ครั้งเดียว |
+
+ครั้งแรกที่เลือกจีน/ญี่ปุ่น หรือเกาหลี แอปถามก่อนแล้วดาวน์โหลดแพ็กจาก Hugging Face ของ PaddlePaddle (Apache-2.0)
+ตรวจ SHA-256 ทุกไฟล์ เห็นความคืบหน้าและกดยกเลิกได้ใน **ตั้งค่า → ภาษาเอกสาร** (ลบแพ็กได้ที่เดียวกัน)
+ดาวน์โหลดแค่ตัวโมเดล เอกสารของคุณไม่ถูกส่งออกไปไหน ภาษาที่เลือกใช้กับงานถัดไปทุกงานจนกว่าจะเปลี่ยน
+
 ### 3. ตรวจทานและแก้
 
 กด **ดู/แก้** ที่เอกสาร: ซ้ายคือภาพหน้าพร้อมกรอบทุกบรรทัด ขวาคือข้อความทีละบรรทัด
@@ -76,7 +90,7 @@
 
 ### 7. ตั้งค่า (มีแค่นี้)
 
-โหมด (ปกติ CPU / เร็ว GPU) · รูปแบบส่งออก + ส่งออกเองทันที · วางหลายไฟล์ = เอกสารเดียว · โฟลเดอร์ผลลัพธ์ ·
+โหมด (ปกติ CPU / เร็ว GPU) · ภาษาเอกสารและแพ็กภาษา · รูปแบบส่งออก + ส่งออกเองทันที · วางหลายไฟล์ = เอกสารเดียว · โฟลเดอร์ผลลัพธ์ ·
 โฟลเดอร์รับสแกน · สมองของ GODO · เก็บเอกสารในแอปกี่วัน (ค่าเริ่ม 30) · ภาษาหน้าจอและธีมมืด/สว่างอยู่มุมซ้ายล่าง
 
 ### 8. ถอนการติดตั้ง
@@ -93,6 +107,20 @@ Windows → ตั้งค่า → แอป → INGODOCR → ถอนกา
 | มือถือเปิดลิงก์ไม่ได้ | มือถือและคอมต้องอยู่ Wi-Fi เดียวกัน และอนุญาต INGODOCR ใน Windows Firewall (เครือข่ายส่วนตัว) |
 | โกโดตอบ "สมองไม่ตอบ" | เปิดเซิร์ฟเวอร์ในเครื่อง หรือเชื่อมบัญชี ChatGPT ใหม่ |
 | ตรวจเครื่องจาก PowerShell | `& "$env:LOCALAPPDATA\INGODOCR\ingodocr.exe" --cli doctor` |
+| ดาวน์โหลดแพ็กภาษาไม่ผ่าน | ต้องต่ออินเทอร์เน็ต กดดาวน์โหลดใหม่ (ไฟล์ที่โหลดไม่ครบถูกทิ้งเอง ไม่ค้าง) |
+
+### 10. แอป Android
+
+1. คัดลอก `INGODOCR-android.apk` ลงมือถือ (Android 7.0 ขึ้นไป มือถือ ARM 64 บิต ซึ่งคือเครื่องเกือบทุกรุ่นตั้งแต่ปี 2017) แตะไฟล์
+   แล้วอนุญาต "ติดตั้งจากแหล่งที่ไม่รู้จัก" ครั้งเดียว
+2. เปิด **INGODOCR** ใช้ได้ทันที โมเดลภาษาไทยอยู่ในแอป อ่านในมือถือเองทั้งหมด ไม่ต้องต่อคอม
+3. **📂 เปิดไฟล์** เลือก PDF หรือรูปได้หลายไฟล์ · **📷 ถ่ายรูป** เปิดกล้องของมือถือ ถ่ายแล้วกดยืนยัน หน้านั้นเข้าคิวอ่านทันที
+4. ไฟล์ที่ส่งออกอยู่ใน **Documents/INGODOCR** ของมือถือ (เปิดด้วยแอปไฟล์ แล้วแชร์ต่อได้) · Android 10 ลงไปเก็บในพื้นที่ของแอปแทน
+5. ภาษาจีน ญี่ปุ่น เกาหลี ดาวน์โหลดแพ็กได้แบบเดียวกับบนคอม · โกโดใช้บัญชี ChatGPT ได้ (สมองในเครื่องมีเฉพาะบนคอม)
+6. ถอน: กดค้างที่ไอคอน → ถอนการติดตั้ง เอกสารในแอปหายไปพร้อมแอป ไฟล์ใน Documents/INGODOCR ยังอยู่
+
+บนมือถือไม่มีโหมด GPU โฟลเดอร์รับสแกน และ CLI (อ่านด้วย CPU ของมือถือ ความเร็วขึ้นกับรุ่น)
+รุ่นนี้เซ็นด้วยกุญแจทดสอบของ Android ใช้ติดตั้งเองได้ แต่ยังไม่ขึ้น Play Store
 
 <a id="english"></a>
 
@@ -121,6 +149,22 @@ Jobs enter the **Queue** at once; the blue bar shows pages read; **Cancel** any 
 > The first time you use the phone link, Windows may ask to let INGODOCR use the network: allow **private networks**
 > only. The phone server runs only after you press the button, uses a random key in its address, and stops with
 > **Stop phone link** or when the app closes.
+
+#### Document language: Thai, Chinese, Japanese, Korean
+
+Under the open button is the **Document language** row: pick the language of the documents you are about to read
+(each one also reads English mixed in).
+
+| Language | Model | Size |
+| --- | --- | --- |
+| Thai · English (default) | OpenThai2.2-OCR-Text (iApp), comes with the app | — |
+| Chinese (simplified, traditional) · Japanese · English | PP-OCRv6_small_rec (PaddlePaddle); reads vertical text, columns right to left | 20 MB download, once |
+| Korean · English | korean_PP-OCRv5_mobile_rec (PaddlePaddle) | 13 MB download, once |
+
+The first time you pick Chinese/Japanese or Korean the app asks, then downloads the pack from PaddlePaddle's Hugging
+Face pages (Apache-2.0) and checks every file's SHA-256. Progress, cancel and remove are in **Settings → Document
+language**. Only the model is downloaded; your documents go nowhere. The language you pick stays for the next jobs
+until you change it.
 
 ### 3. Review and correct
 
@@ -172,7 +216,7 @@ or delete your original files.
 
 ### 7. Settings (all of them)
 
-Mode (normal CPU / fast GPU) · export formats + export at once · several dropped files = one document · output folder ·
+Mode (normal CPU / fast GPU) · document language and language packs · export formats + export at once · several dropped files = one document · output folder ·
 scan folders · GODO's brain · days to keep documents in the app (default 30) · screen language and dark theme sit at
 the bottom left.
 
@@ -190,3 +234,20 @@ and the ChatGPT sign-in. Your exports (Documents\INGODOCR) and original files st
 | The phone cannot open the link | Same Wi-Fi for both, and allow INGODOCR in Windows Firewall (private networks) |
 | GODO says the brain does not answer | Start the local server, or connect ChatGPT again |
 | Check the install from PowerShell | `& "$env:LOCALAPPDATA\INGODOCR\ingodocr.exe" --cli doctor` |
+| A language pack does not download | It needs the internet; press download again (a partial download is thrown away, nothing is left stuck) |
+
+### 10. The Android app
+
+1. Copy `INGODOCR-android.apk` to the phone (Android 7.0 or newer, 64-bit ARM: nearly every phone since 2017), tap it
+   and allow "install unknown apps" once.
+2. Open **INGODOCR**. It works at once: the Thai model is inside the app and everything is read on the phone itself.
+3. **📂 Open files** picks PDF files or pictures (several at once) · **📷 Camera** opens the phone's camera; confirm the
+   picture and the page joins the queue.
+4. Exports go to the phone's **Documents/INGODOCR** (open them with the Files app and share them on). On Android 10
+   and older they stay in the app's own storage.
+5. Chinese, Japanese and Korean packs download as on the computer · GODO works with a ChatGPT account (the local
+   brain is for the computer only).
+6. Uninstall: long-press the icon → Uninstall. Documents kept in the app go with it; Documents/INGODOCR stays.
+
+The phone has no GPU mode, scan folders or CLI (it reads on the phone's CPU; speed depends on the phone).
+This build is signed with Android's test key: fine for installing by hand, not yet on the Play Store.

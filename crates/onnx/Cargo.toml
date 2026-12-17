@@ -13,3 +13,8 @@ directml = ["ort/directml"]
 [dependencies]
 anyhow.workspace = true
 ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "download-binaries", "api-31", "tls-native", "ndarray"] }
+
+# Android: the ONNX Runtime build pyke publishes for Android carries the NNAPI execution provider, so the feature
+# set must name it for the prebuilt library to be chosen (INGODOCR still reads on the CPU there).
+[target.'cfg(target_os = "android")'.dependencies]
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "download-binaries", "api-31", "tls-native", "ndarray", "nnapi"] }

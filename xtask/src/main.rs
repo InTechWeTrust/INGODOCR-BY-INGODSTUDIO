@@ -2,7 +2,10 @@
 //! INGODOCR developer tasks, in Rust (the repository has no Python):
 //!   cargo xtask check            code rules: files <= 1,500 lines, licence header, no .py files, other programs
 //!                                started only through crates/process
-//!   cargo xtask bench [--fast]   seconds per page on tests/fixtures (CPU, or the GPU when built with --features gpu)
+//!   cargo xtask bench [--fast] [--lang zh-ja|ko]
+//!                                seconds per page on tests/fixtures (CPU, or the GPU when built with --features gpu);
+//!                                Thai pages for Thai, cjk_* pages for the language packs
+//!   cargo xtask packs <folder>   downloads every language pack into <folder> (point INGODOCR_PACKS at it)
 //! Parity with the reference runtime is a test: `cargo test -p ingod-engine --release --test parity`.
 
 use anyhow::{Result, bail};
@@ -60,12 +63,16 @@ fn check() -> Result<()> {
             }
             let spawns = text.contains("Command::new") || text.contains("process::Command");
             if spawns && !rel.starts_with("crates/process/") && !rel.starts_with("xtask/") {
-                problems.push(format!("{rel}: starts a program itself; use crates/process (no console window, ends with the app)"));
+                problems.push(format!(
+                    "{rel}: starts a program itself; use crates/process (no console window, ends with the app)"
+                ));
             }
         }
     }
     if problems.is_empty() {
-        println!("check: {counted} files ok (<= {MAX_LINES} lines, headers, no Python, programs only via crates/process)");
+        println!(
+            "check: {counted} files ok (<= {MAX_LINES} lines, headers, no Python, programs only via crates/process)"
+        );
         return Ok(());
     }
     for p in &problems {
@@ -74,14 +81,21 @@ fn check() -> Result<()> {
     bail!("{} problem(s)", problems.len())
 }
 
-fn bench(fast: bool) -> Result<()> {
-    let Some(dir) = ingod_engine::find_openthai() else { bail!("OpenThai pack not found (set INGODOCR_OPENTHAI)") };
+fn bench(fast: bool, lang: ingod_engine::Lang) -> Result<()> {
     let device = if fast { ingod_onnx::Device::Gpu } else { ingod_onnx::Device::Cpu };
     let threads = ingod_onnx::threads(8);
-    let engine = ingod_engine::OpenThai::open(&dir, threads, device)?;
+    let engine = ingod_engine::open(lang, threads, device)?;
     let mut pages = Vec::new();
     walk(&root().join("tests/fixtures"), &mut pages);
-    pages.retain(|p| p.extension().is_some_and(|e| e == "png"));
+    // Thai pages for Thai; cjk_ko for Korean; the other cjk_ pages for Chinese + Japanese
+    let wanted = |name: &str| match lang {
+        ingod_engine::Lang::Th => !name.starts_with("cjk_"),
+        ingod_engine::Lang::Ko => name.starts_with("cjk_ko"),
+        ingod_engine::Lang::ZhJa => name.starts_with("cjk_") && !name.starts_with("cjk_ko"),
+    };
+    pages.retain(|p| {
+        p.extension().is_some_and(|e| e == "png") && p.file_name().is_some_and(|n| wanted(&n.to_string_lossy()))
+    });
     pages.sort();
     let imgs: Vec<_> = pages.iter().map(|p| ingod_imaging::load(p)).collect::<Result<_>>()?;
     // warm-up: one pass over every page (the first run of a shape builds its kernels; GPUs pay most)
@@ -94,9 +108,22 @@ fn bench(fast: bool) -> Result<()> {
         let read = engine.read(img)?;
         let s = t.elapsed().as_secs_f64();
         total += s;
-        println!("{:<20} {:>4}x{:<4} {:>3} lines {:>7.3} s", p.file_name().unwrap().to_string_lossy(), img.width, img.height, read.lines.len(), s);
+        println!(
+            "{:<20} {:>4}x{:<4} {:>3} lines {:>7.3} s",
+            p.file_name().unwrap().to_string_lossy(),
+            img.width,
+            img.height,
+            read.lines.len(),
+            s
+        );
     }
-    println!("bench: {} on {}, {threads} threads: {:.3} s per page ({} pages)", ingod_engine::OPENTHAI_PACK, device.name(), total / pages.len() as f64, pages.len());
+    println!(
+        "bench: {} on {}, {threads} threads: {:.3} s per page ({} pages)",
+        engine.name,
+        device.name(),
+        total / pages.len().max(1) as f64,
+        pages.len()
+    );
     Ok(())
 }
 
@@ -104,7 +131,40 @@ fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
         Some("check") => check(),
-        Some("bench") => bench(args.iter().any(|a| a == "--fast" || a == "--gpu")),
-        _ => bail!("usage: cargo xtask check | bench [--fast]"),
+        Some("bench") => {
+            let lang = args
+                .iter()
+                .position(|a| a == "--lang")
+                .and_then(|i| args.get(i + 1))
+                .map(|l| ingod_engine::Lang::parse(l));
+            let lang = match lang {
+                None => ingod_engine::Lang::Th,
+                Some(Some(l)) => l,
+                Some(None) => bail!("--lang: th, zh-ja or ko"),
+            };
+            bench(args.iter().any(|a| a == "--fast" || a == "--gpu"), lang)
+        }
+        Some("packs") => {
+            let Some(dir) = args.get(1) else { bail!("usage: cargo xtask packs <folder>") };
+            std::fs::create_dir_all(dir)?;
+            for p in &ingod_packs::PACKS {
+                let mut last = 0;
+                let dest = ingod_packs::install(
+                    p,
+                    Path::new(dir),
+                    &mut |done, total| {
+                        let pct = done * 100 / total.max(1);
+                        if pct >= last + 25 {
+                            last = pct;
+                            println!("{} {pct}%", p.lang.id());
+                        }
+                    },
+                    &|| false,
+                )?;
+                println!("packs: {} -> {}", p.lang.id(), dest.display());
+            }
+            Ok(())
+        }
+        _ => bail!("usage: cargo xtask check | bench [--fast] [--lang zh-ja|ko] | packs <folder>"),
     }
 }

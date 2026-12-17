@@ -451,12 +451,19 @@ DirectML อยู่ในสถานะดูแลต่อเนื่อ�
 | แพ็ก | โมเดล | ไลเซนส์ | ขนาด (ต้องวัด) | มากับตัวติดตั้ง |
 | --- | --- | --- | ---: | :---: |
 | **ไทย + อังกฤษ** (ค่าเริ่ม) | OpenThai2.2-OCR-Text 2.2.1: det, rec, rec2, judge9 | Apache-2.0 | ~8.3 MB | ✅ |
-| 中文 + 日本語 (+ อังกฤษ) | PP-OCRv5 det mobile + rec mobile (รุ่นเดียวอ่าน จีนตัวย่อ จีนตัวเต็ม ญี่ปุ่น อังกฤษ ตามเอกสาร PaddleOCR; **ยืนยันใน P0**) | Apache-2.0 | ~20 MB | ดาวน์โหลด |
+| 中文 + 日本語 (+ อังกฤษ) | ✅ **PP-OCRv6_small_rec** (ONNX ทางการของ PaddlePaddle บน Hugging Face, 18,708 ตัว: จีนตัวย่อ ตัวเต็ม ญี่ปุ่น อังกฤษ) ใช้ det ของ OpenThai ร่วม | Apache-2.0 | 20 MB | ดาวน์โหลด |
 | 中文 + 日本語 แม่นยำสูง | PP-OCRv5 server rec (ต้องเครื่องแรงหรือโหมด GPU) | Apache-2.0 | ~80 MB | ดาวน์โหลด |
-| 한국어 (+ อังกฤษ) | korean_PP-OCRv5_rec_mobile + det v5 | Apache-2.0 | ~15 MB | ดาวน์โหลด |
+| 한국어 (+ อังกฤษ) | ✅ **korean_PP-OCRv5_mobile_rec** (11,945 ตัว รวมฮันกึล 11,172) ใช้ det ของ OpenThai ร่วม | Apache-2.0 | 13 MB | ดาวน์โหลด |
 | อังกฤษ/ละติน (ฝรั่งเศส เยอรมัน เวียดนาม มลายู อินโดฯ…) | latin PP-OCRv5 rec | Apache-2.0 | ~10 MB | ดาวน์โหลด |
 | เอกสารซับซ้อน ไทย-อังกฤษ (P5) | OpenThai2.2-OCR-Markdown GGUF (Q8 decoder + F16 mmproj ~1.12 GB) | OpenMDW-1.1 | ~1.1 GB | ดาวน์โหลด |
 | ตารางซับซ้อน (P5) | SLANet_plus ONNX | Apache-2.0 | ~7 MB | ดาวน์โหลด |
+
+**ทำแล้ว (18 ธ.ค. 2026):** `det.onnx` ของ OpenThai คือ PP-OCRv6_tiny_det (SHA-256 ตรงกับของ PaddlePaddle) แพ็กภาษาจึงมีแค่ตัวอ่าน
+(`rec.onnx` + `rec_dict.txt` ที่ดึงจาก `inference.yml` + `config.json`) แล้วอ่านหน้าด้วยตรรกะหน้าของ OpenThai ชุดเดียว (หมุน เอียง แยกคอลัมน์)
+บวกตัวเลือกต่อแพ็ก: `thai_text=false`, `rec.plain` (ภาพสี + normalize แบบ Paddle), `vertical_text` (zh-ja: คอลัมน์ขวา→ซ้าย),
+`rec.space_hint` (ใส่ช่องว่างเมื่อโมเดลให้ความน่าจะเป็นของช่องว่างถึงเกณฑ์) · แคตตาล็อกตรึง commit, SHA-256 และขนาดใน `crates/packs`
+· ผล: หน้าทดสอบ 4 หน้า (จีน ญี่ปุ่นแนวนอน ญี่ปุ่นแนวตั้ง 3 คอลัมน์ เกาหลี) CER 0.000 (`cargo test -p ingod-engine --release --test cjk`)
+· ความเร็ว CPU 8 เธรด 0.135 วิ/หน้า (zh-ja), 0.12 (ko); DirectML 0.09 · ภาษาหน้าแรกเป็นชิปแบบ "ทั้งเอกสารใช้ภาษาที่เลือก" (ตัวจำแนกสคริปต์ยังเป็นงาน P5)
 
 ### 8.2 เลือกภาษาแบบไม่ปวดหัว
 
@@ -580,6 +587,15 @@ flowchart LR
 - ถ่ายอัตโนมัติ: `imaging/checks.rs` ตรวจว่าภาพนิ่ง + `imaging/page_find.rs` เห็นกระดาษครบ → ถ่าย → สั่น/เสียงเบา ๆ → รอพลิกหน้าใหม่
   (ใช้โค้ดเดียวกับที่คอมใช้ตัดขอบภาพจากมือถือ)
 - OCR ทำเบื้องหลังระหว่างถ่ายหน้าถัดไป (ท่อเดียวกับข้อ 9)
+
+**ทำแล้ว (18 ธ.ค. 2026):** แอปเดียว `src-tauri` เป็น lib (`libingodocr_app.so`) + bin ส่วนของคอม (CLI, single-instance, โฟลเดอร์รับสแกน,
+ตัวเลือกโฟลเดอร์) อยู่หลัง `cfg(desktop)` · ORT: ort ดาวน์โหลด ONNX Runtime 1.31 รุ่น Android (NNAPI) ลิงก์ในตัว + `libc++_shared.so` จาก NDK ·
+PDFium android-arm64/x64 (pinned) · โมเดลไทยฝังใน .so แล้วเขียนลง `<data>/packs` ครั้งแรก (`mobile.rs`) · HTTPS บน Android เชื่อ CA ของเครื่อง
+(`crates/net`) · ไฟล์เข้าทาง `<input type=file>` (ตัวเลือกไฟล์ของระบบ) และปุ่มถ่ายรูปเปิดแอปกล้อง (`capture`, manifest มี `<queries>` IMAGE_CAPTURE
+ไม่ขอสิทธิ์กล้อง) · ส่งออกลง `Documents/INGODOCR` · ทดสอบบน emulator Android 15 x86_64: อ่านไทย 2 คอลัมน์, โหลดแพ็ก zh-ja, ญี่ปุ่นแนวตั้ง,
+ถ่ายรูป, ส่งออก PDF/DOCX/TXT ผ่าน · สร้าง APK: `tools/stage-android.ps1` แล้ว `tools/build-android.ps1` (ไม่ต้องเปิด Developer Mode)
+· **APK arm64 55 MB** (เกินเป้า 40 MB: ORT ลิงก์ในตัว ~35 MB) · minSdk 24 · เซ็นด้วยกุญแจ debug จนกว่าจะมี `keystore.properties` ของ INGODSTUDIO
+· ยังไม่ได้ลองบนมือถือจริง · ส่งเข้าคอม (mDNS), ถ่ายอัตโนมัติ และแชร์ไฟล์ผ่าน share sheet ยังเป็นงาน P3
 
 **ขนาดและแจกจ่าย:** เป้า APK < 40 MB (**ต้องวัด**: ORT arm64 + PDFium + แพ็กไทย + แอป) · แจก APK ลงลายเซ็นด้วยกุญแจของ INGODSTUDIO ใน GitHub Release
 (`INGODOCR-android.apk`) ก่อน Play Store ภายหลัง · Android 8.0 (API 26) ขึ้นไป (ยืนยันกับ Tauri ใน P0) · ไม่ขอสิทธิ์อื่นนอกจาก กล้อง และ เครือข่ายในวง LAN
@@ -1005,8 +1021,8 @@ cold start, วินาที/หน้า (median/p95), หน้า/นาท
 | CLI `ingodocr.exe --cli` (คำสั่งสั้น + JSON) ไม่มีจอดำ | ✅ `windows_subsystem` ทุกบิลด์, AttachConsole เมื่อเรียกจากเทอร์มินัล |
 | port `onnx`, `process` จาก INGODVDO | ✅ (PROVENANCE) · `brain`, `agent`, `ui_kit` ย้ายไปทำพร้อม UI/GODO ใน P1 เพราะยังไม่มีผู้ใช้ |
 | `xtask check` / `bench` | ✅ (`parity` เป็น cargo test) · ยังไม่ได้วัด CUDA และเครื่องอื่น |
-| Android | ⏳ ขั้นที่ 1 เสร็จ (JDK 17, cmdline-tools, Rust targets) · ขั้นที่ 2 เจ้าของต้องรัน `.\tools\android-setup.ps1 -Packages` เพื่อยอมรับไลเซนส์ SDK เอง แล้วจึง `cargo tauri android init` |
-| PP-OCRv5 CJK | ⏳ ยังไม่ได้ทดลอง (ย้ายไปทำต่อจาก Android) |
+| Android | ✅ (18 ธ.ค. 2026) เจ้าของยอมรับไลเซนส์ SDK · SDK 35, NDK 27.3, emulator ติดตั้งแล้ว · APK ทำงานบน emulator (ข้อ 10.4) |
+| PP-OCRv5 CJK | ✅ (18 ธ.ค. 2026) ใช้ PP-OCRv6_small_rec (zh-ja) และ korean_PP-OCRv5_mobile_rec (ko) แทน (ข้อ 8.1) |
 | repo GitHub | ⏳ ยังไม่สร้าง (รอเจ้าของสั่ง) · git ในเครื่องพร้อม |
 
 ### P1 — รุ่นแรก: คอม + Android (MVP)
@@ -1038,7 +1054,8 @@ CLI ครบชุดพื้นฐาน, `--headless`, ตัวติดต
 | CLI: `ocr`, `board`, `read_files`, `document`, `search`, `export`, `save_text`, `godo`, settings, `--watch` | ✅ `--headless` ยังไม่แยก (ใช้ `read_files`/`--watch`) |
 | ตัวติดตั้ง NSIS ต่อผู้ใช้ 19.6 MB (โมเดล + PDFium + ไลเซนส์) · ถอน | ✅ ติดตั้ง/ถอนเงียบผ่าน · อัปเดตอัตโนมัติยังไม่ทำ (ต้องมี release + กุญแจลงนาม) |
 | ไม่มีจอดำ · ปิดหน้าต่างแล้ว WebView / เซิร์ฟเวอร์มือถือ / งาน ปิดตามหมด | ✅ ตรวจด้วยจำนวน process และพอร์ตหลังปิด |
-| Android | ⏳ ขั้น 1 (JDK, SDK tools, Rust targets) เสร็จ · ขั้น 2 รอเจ้าของยอมรับไลเซนส์ SDK (`.\tools\android-setup.ps1 -Packages`) |
+| Android | ✅ APK arm64 55 MB (`target\INGODOCR-android.apk`): เปิดไฟล์ ถ่ายรูป อ่านไทย/CJK ในเครื่อง ส่งออก 5 แบบ แพ็กภาษา GODO (ChatGPT) · ทดสอบบน emulator, ยังไม่ได้ลองมือถือจริง |
+| ภาษาจีน ญี่ปุ่น เกาหลี (ดึงจาก P5) | ✅ แพ็กดาวน์โหลดได้จากตั้งค่า, ชิปภาษาหน้าแรก, `--lang` ใน CLI, `lang` ในเครื่องมือของโกโด (ข้อ 8.1) |
 
 ### P2 — เครื่องสแกน เครื่องถ่ายเอกสาร สแกนรัว
 
@@ -1062,7 +1079,7 @@ GODO ดึงช่องใบแจ้งหนี้ลง Excel
 
 ### P5 — ภาษาเพิ่มและโหมดขั้นสูง
 
-แพ็ก 中文·日本語 (mobile + server), 한국어, ละติน, ข้อความแนวตั้ง, ตัวจำแนกสคริปต์สำหรับเอกสารหลายภาษา, แพ็ก CUDA, OpenThai Markdown GGUF (sidecar llama.cpp ของ iApp),
+แพ็ก 中文·日本語 server, ละติน (中文·日本語 small, 한국어 และข้อความแนวตั้งทำแล้วใน P1), ตัวจำแนกสคริปต์สำหรับเอกสารหลายภาษา, แพ็ก CUDA, OpenThai Markdown GGUF (sidecar llama.cpp ของ iApp),
 SLANet_plus, dewarp (UVDoc), ประเมิน Windows ML
 
 **ผ่านเมื่อ:** แต่ละแพ็กมีผลวัด CER บนชุดทดสอบของภาษานั้นใน `docs/LANGUAGES.md`

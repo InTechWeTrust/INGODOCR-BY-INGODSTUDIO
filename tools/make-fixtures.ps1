@@ -100,4 +100,44 @@ $p = New-Page 1400 400
 Write-Lines $p[1] @('เลขที่ ๙๕๙/๒๕๖๙ ลงวันที่ ๕ กันยายน ๒๕๖๙', 'จำนวนเงิน ๙,๕๐๐ บาท (เก้าพันห้าร้อยบาทถ้วน)') 'Courier New' 34 60 80 110
 Save-Page $p 'thai_digits.png'
 
+# 9-12. CJK packs (zh-ja, ko). Expected text for the CER check is in tests\cjk.rs.
+$zh = @(
+    '本文件用于测试中文识别，包括简体字和数字。',
+    '会议时间：2026年12月15日 上午9点30分。',
+    '請攜帶身分證明文件，並提前十分鐘到達會場。',
+    '联系电话：010-1234-5678，邮箱 info@example.com'
+)
+$p = New-Page 1600 600
+Write-Lines $p[1] $zh 'Microsoft YaHei' 40 80 60 120
+Save-Page $p 'cjk_zh.png'
+
+$ja = @(
+    'この書類は日本語の文字認識を試すためのものです。',
+    'ひらがな、カタカナ、漢字が混ざった文章を読みます。',
+    '受付時間は午前9時から午後5時までです。',
+    'お問い合わせは03-1234-5678までご連絡ください。'
+)
+$p = New-Page 1600 600
+Write-Lines $p[1] $ja 'Yu Gothic' 40 80 60 120
+Save-Page $p 'cjk_ja.png'
+
+# Japanese set vertically (tategaki): columns read top to bottom, right to left
+$tate = @('縦書きの文章を読む試験です', '列は右から左へ進みます', '最後の列はここで終わります')
+$p = New-Page 900 1100
+$fmt = New-Object System.Drawing.StringFormat ([System.Drawing.StringFormatFlags]::DirectionVertical)
+$font = New-Object System.Drawing.Font 'Yu Mincho', 52, ([System.Drawing.FontStyle]::Regular), ([System.Drawing.GraphicsUnit]::Pixel)
+$x = 700
+foreach ($col in $tate) { $p[1].DrawString($col, $font, [System.Drawing.Brushes]::Black, [float]$x, [float]60, $fmt); $x -= 200 }
+Save-Page $p 'cjk_ja_vertical.png'
+
+$ko = @(
+    '이 문서는 한국어 문자 인식을 시험하기 위한 것입니다.',
+    '회의는 2026년 12월 15일 오전 9시 30분에 시작합니다.',
+    '신분증을 지참하시고 십 분 전까지 도착해 주세요.',
+    '문의 전화: 02-1234-5678, 이메일 info@example.com'
+)
+$p = New-Page 1600 600
+Write-Lines $p[1] $ko 'Malgun Gothic' 40 80 60 120
+Save-Page $p 'cjk_ko.png'
+
 Get-ChildItem $out -Filter *.png | Select-Object Name, Length

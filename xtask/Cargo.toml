@@ -4,13 +4,14 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish = false
-description = "INGODOCR developer tasks (replaces Python scripts): check, bench"
+description = "INGODOCR developer tasks (replaces Python scripts): check, bench, packs"
 
 [dependencies]
 anyhow.workspace = true
 ingod-engine.workspace = true
 ingod-imaging.workspace = true
 ingod-onnx.workspace = true
+ingod-packs.workspace = true
 
 [features]
 gpu = ["ingod-onnx/directml"]

@@ -72,6 +72,7 @@ html.dark .primary{color:#06101f}
 .drop .ic{font-size:44px;line-height:1}
 .actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:14px 0 6px}
 .actions button{min-height:56px;font-size:1rem;display:flex;align-items:center;justify-content:center;gap:8px}
+.langs{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:4px 0 10px}
 .list{display:grid;gap:8px}
 .item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;align-items:center;background:var(--panel);border:1px solid var(--stroke);border-radius:12px;padding:10px 14px}
 .item .name{font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
@@ -172,5 +173,5 @@ html.dark .godo-msg.me{color:#06101f}
 @keyframes blink{50%{opacity:.25}}
 
 @media (max-width:900px){.review{grid-template-columns:1fr}.lines{max-height:none}}
-@media (max-width:640px){.app{grid-template-columns:1fr}.sidebar{flex-direction:row;padding:10px;gap:8px;overflow:auto}.sidebar nav{display:flex}.side-foot,.brand p{display:none}}
+@media (max-width:640px){.app{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}.sidebar{flex-direction:row;align-items:center;padding:8px 10px;gap:8px;overflow:auto}.sidebar nav{display:flex}.sidebar nav button{white-space:nowrap;padding:5px 9px;gap:6px}.side-foot,.brand p,.brand-name{display:none}.drop{min-height:130px;padding:22px 16px}.item{grid-template-columns:minmax(0,1fr)}.item .btns{justify-content:flex-start}}
 @media (prefers-reduced-motion:reduce){.godo-panel{transition:none}.dots i{animation:none}}

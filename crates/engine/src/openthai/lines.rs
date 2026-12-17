@@ -248,7 +248,10 @@ impl OpenThai {
                 grow = (c.short_pad * (1.0 + c.unclip) * core - side).max(0.0) / 2.0;
             }
             let clip = |p: Pt| -> Pt {
-                [(p[0] * sx - pad as f64).clamp(0.0, w0 as f64 - 1.0), (p[1] * sy - pad as f64).clamp(0.0, h0 as f64 - 1.0)]
+                [
+                    (p[0] * sx - pad as f64).clamp(0.0, w0 as f64 - 1.0),
+                    (p[1] * sy - pad as f64).clamp(0.0, h0 as f64 - 1.0),
+                ]
             };
             bx = f32q(bx.map(clip));
             if grow > 0.0 {
@@ -284,7 +287,8 @@ impl OpenThai {
             .iter()
             .map(|cr| {
                 let nw = 1.max((hgt as f64 * cr.width as f64 / cr.height.max(1) as f64).ceil() as usize);
-                flatten(&im::resize_linear(cr, nw, hgt).to_gray())
+                let line = im::resize_linear(cr, nw, hgt);
+                if rc.plain { line.to_bgr() } else { flatten(&line.to_gray()) }
             })
             .collect();
         let ratios: Vec<f64> = prepared.iter().map(|c| c.width as f64 / c.height.max(1) as f64).collect();
@@ -302,11 +306,12 @@ impl OpenThai {
                 let rw = wb.min(1.max((hgt as f64 * ratios[i]).ceil() as usize));
                 widths.push(rw);
                 let img = im::resize_linear(&prepared[i], rw, hgt);
+                let colour = img.channels >= 3;
                 for y in 0..hgt {
                     for x in 0..rw {
-                        let v = (img.at(x, y, 0) as f32 / 255.0 - 0.5) / 0.5;
                         for ch in 0..3 {
-                            batch[n * 3 * plane + ch * plane + y * wb + x] = v;
+                            let v = img.at(x, y, if colour { ch } else { 0 });
+                            batch[n * 3 * plane + ch * plane + y * wb + x] = (v as f32 / 255.0 - 0.5) / 0.5;
                         }
                     }
                 }
@@ -337,7 +342,9 @@ impl OpenThai {
             ids.push(best);
             conf.push(bv as f64);
         }
-        let mut chars = Vec::new();
+        let space = classes - 1;
+        let hint = self.cfg.rec.space_hint;
+        let mut chars: Vec<CharRead> = Vec::new();
         let mut s = 0;
         while s < t {
             let mut end = s + 1;
@@ -345,6 +352,16 @@ impl OpenThai {
                 end += 1;
             }
             if ids[s] != 0 {
+                // a recognizer that seldom wins with the space class still rates it highly over a real gap
+                if hint > 0.0 && ids[s] != space && chars.last().is_some_and(|c| c.ch != " ") {
+                    let gap_from =
+                        ((chars.last().map_or(0.0, |c| c.x1) * width as f64 / stride).round() as usize).min(s);
+                    let best = (gap_from..s).map(|f| p[f * classes + space]).fold(0.0f32, f32::max);
+                    if best as f64 >= hint {
+                        let x = (s as f64 * stride / width as f64).min(1.0);
+                        chars.push(CharRead { ch: " ".into(), x0: x, x1: x, prob: conf[s] });
+                    }
+                }
                 let ch = self.chars.get(ids[s]).cloned().unwrap_or_default();
                 chars.push(CharRead {
                     ch,

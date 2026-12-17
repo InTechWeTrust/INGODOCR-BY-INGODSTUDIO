@@ -3,15 +3,17 @@
 #
 #   .\tools\android-setup.ps1                 # step 1: JDK 17, Android command-line tools, Rust targets, user env vars
 #   .\tools\android-setup.ps1 -Packages       # step 2: you read and accept Google's SDK licences, then the SDK packages install
+#   .\tools\android-setup.ps1 -Packages -Emulator   # also the emulator and an Android 15 x86_64 image (about 2 GB), for testing
 #
 # Step 2 shows the Android SDK licence texts and asks you to accept them yourself; nothing accepts them for you.
 [CmdletBinding()]
 param(
     [string]$Root = 'D:\Programs\Android',
     [switch]$Packages,
+    [switch]$Emulator,
     [string]$Platform = 'android-35',
     [string]$BuildTools = '35.0.0',
-    [string]$Ndk = '27.2.12479018'
+    [string]$Ndk = '27.3.13750724'
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -77,6 +79,11 @@ if (-not $Packages) {
 $env:JAVA_HOME = $jdk
 $sdkmanager = Join-Path $sdk 'cmdline-tools\latest\bin\sdkmanager.bat'
 & $sdkmanager --sdk_root=$sdk --licenses
-& $sdkmanager --sdk_root=$sdk 'platform-tools' "platforms;$Platform" "build-tools;$BuildTools" "ndk;$Ndk"
+# names with '/' (newer sdkmanager): a ';' would split the argument when PowerShell hands it to the .bat
+& $sdkmanager --sdk_root=$sdk 'platform-tools' "platforms/$Platform" "build-tools/$BuildTools" "ndk/$Ndk"
 if ($LASTEXITCODE -ne 0) { throw 'sdkmanager failed' }
+if ($Emulator) {
+    & $sdkmanager --sdk_root=$sdk 'emulator' "system-images/$Platform/default/x86_64"
+    if ($LASTEXITCODE -ne 0) { throw 'sdkmanager failed (emulator)' }
+}
 Write-Host "Android SDK ready in $sdk"

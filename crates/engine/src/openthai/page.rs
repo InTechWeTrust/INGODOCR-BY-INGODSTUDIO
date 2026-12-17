@@ -5,7 +5,7 @@
 
 use super::OpenThai;
 use super::lines::{CharRead, LineRead, crop_line, f32q, nine_window, pyround, split_one};
-use super::order::{line_height, page_skew, reading_order};
+use super::order::{column_order, columns_page, line_height, page_skew, reading_order};
 use crate::geom::{self, IDENTITY, Quad, median};
 use crate::thai;
 use anyhow::Result;
@@ -105,7 +105,8 @@ fn deskew(img: &Image, angle: f64) -> (Image, [[f64; 3]; 3]) {
 fn advance(tokens: &[Vec<&CharRead>]) -> f64 {
     let mut steps = Vec::new();
     for tok in tokens {
-        let xs: Vec<f64> = tok.iter().filter(|c| c.ch.chars().next().is_some_and(|ch| !thai::is_mark(ch))).map(|c| c.x0).collect();
+        let xs: Vec<f64> =
+            tok.iter().filter(|c| c.ch.chars().next().is_some_and(|ch| !thai::is_mark(ch))).map(|c| c.x0).collect();
         steps.extend(xs.windows(2).filter(|p| p[1] > p[0]).map(|p| p[1] - p[0]));
     }
     if !steps.is_empty() {
@@ -122,7 +123,8 @@ fn advance(tokens: &[Vec<&CharRead>]) -> f64 {
 fn words(chars: Option<&Vec<CharRead>>, b: &Quad, text: &str, conf: f64) -> Vec<Word> {
     let whole = vec![Word { text: text.to_string(), confidence: conf, quad: *b }];
     let Some(chars) = chars.filter(|c| !c.is_empty()) else { return whole };
-    let (mut tokens, mut cur, mut gaps): (Vec<Vec<&CharRead>>, Vec<&CharRead>, Vec<f64>) = (Vec::new(), Vec::new(), Vec::new());
+    let (mut tokens, mut cur, mut gaps): (Vec<Vec<&CharRead>>, Vec<&CharRead>, Vec<f64>) =
+        (Vec::new(), Vec::new(), Vec::new());
     for c in chars {
         if c.ch.is_empty() || c.ch.chars().next().is_some_and(char::is_whitespace) {
             if !cur.is_empty() {
@@ -146,7 +148,8 @@ fn words(chars: Option<&Vec<CharRead>>, b: &Quad, text: &str, conf: f64) -> Vec<
             continue;
         }
         let (first, last) = (tok[0].x0, tok[tok.len() - 1].x1);
-        let x0 = if n > 0 { first.min((gaps[n - 1] + 0.2 * adv).max(first - 0.5 * adv)) } else { (first - adv).max(0.0) };
+        let x0 =
+            if n > 0 { first.min((gaps[n - 1] + 0.2 * adv).max(first - 0.5 * adv)) } else { (first - adv).max(0.0) };
         let x1 = if n < gaps.len() && n < tokens.len() - 1 {
             last.max((gaps[n] - 0.2 * adv).min(last + 0.5 * adv))
         } else {
@@ -174,7 +177,7 @@ impl OpenThai {
         let oc = self.cfg.ori.clone();
         let (mut rotation, mut skew, mut tf) = (0u32, 0.0, IDENTITY);
         if oc.enabled {
-            let k = self.sideways(&img, &boxes)?;
+            let k = if self.cfg.vertical_text { 0 } else { self.sideways(&img, &boxes)? };
             if k != 0 {
                 tf = geom::matmul(&geom::rot90_matrix(k, img.width, img.height), &tf);
                 img = img.rot90(k);
@@ -229,7 +232,12 @@ impl OpenThai {
                     }
                 }
                 parts.push(text.clone());
-                let words = words(chars, &boxes[i], &text, *conf)
+                // a column of Chinese or Japanese runs top to bottom: its word box starts at the top right corner,
+                // so a PDF's invisible text follows the column
+                let b = &boxes[i];
+                let column = self.cfg.vertical_text && chars.is_none() && vertical(b, 1.5) == 1;
+                let word_box = if column { [b[1], b[2], b[3], b[0]] } else { *b };
+                let words = words(chars, &word_box, &text, *conf)
                     .into_iter()
                     .map(|wd| Word { quad: geom::apply(&back, &wd.quad), ..wd })
                     .collect();
@@ -237,8 +245,14 @@ impl OpenThai {
             }
             if !parts.is_empty() {
                 row_texts.push(parts.join(" "));
-                let ys: Vec<f64> = r.iter().filter(|j| !frag.contains(j)).flat_map(|&j| boxes[j].iter().map(|p| p[1])).collect();
-                row_geom.push((!ys.is_empty()).then(|| (ys.iter().copied().fold(f64::INFINITY, f64::min), ys.iter().copied().fold(f64::NEG_INFINITY, f64::max))));
+                let ys: Vec<f64> =
+                    r.iter().filter(|j| !frag.contains(j)).flat_map(|&j| boxes[j].iter().map(|p| p[1])).collect();
+                row_geom.push((!ys.is_empty()).then(|| {
+                    (
+                        ys.iter().copied().fold(f64::INFINITY, f64::min),
+                        ys.iter().copied().fold(f64::NEG_INFINITY, f64::max),
+                    )
+                }));
             }
         }
         let straightened = if skew.abs() >= oc.deskew_above { skew } else { 0.0 };
@@ -253,6 +267,9 @@ impl OpenThai {
 
     /// canonical + script fixes (+ decimal commas when the model asks for them).
     pub(super) fn clean(&self, raw: &str) -> String {
+        if !self.cfg.thai_text {
+            return raw.trim().to_string();
+        }
         let t = thai::fix_scripts(&thai::canonical(raw));
         if self.cfg.join.decimal_comma { thai::decimal_comma(&t) } else { t }
     }
@@ -287,7 +304,11 @@ impl OpenThai {
         }
         let angle = page_skew(&fin);
         let texts: Vec<String> = out.iter().map(|x| x.text.clone()).collect();
-        let rows = reading_order(&fin, angle, Some(&texts), &self.cfg.cols);
+        let rows = if self.cfg.vertical_text && columns_page(&fin) {
+            column_order(&fin)
+        } else {
+            reading_order(&fin, angle, Some(&texts), &self.cfg.cols)
+        };
         Ok(Page {
             rows,
             angle,
@@ -316,7 +337,9 @@ impl OpenThai {
             }
         }
         if self.rec2.is_some() {
-            let sus: Vec<usize> = (0..out.len()).filter(|&n| out[n].chars.is_some() && thai::mixed(&out[n].text) >= self.cfg.rec2_min_mixed).collect();
+            let sus: Vec<usize> = (0..out.len())
+                .filter(|&n| out[n].chars.is_some() && thai::mixed(&out[n].text) >= self.cfg.rec2_min_mixed)
+                .collect();
             if !sus.is_empty() {
                 let crops: Vec<Image> = sus.iter().map(|&n| raw[n].clone()).collect();
                 for (&n, alt) in sus.iter().zip(self.recognize(&crops, true)?) {
@@ -368,11 +391,20 @@ impl OpenThai {
     }
 
     /// Lines holding a ๕ that the judge takes for ๙: index -> (raw text, chars) with those characters changed.
-    fn nine_pass(&self, img: &Image, page: &Page, frag: &BTreeSet<usize>) -> Result<BTreeMap<usize, (String, Vec<CharRead>)>> {
+    fn nine_pass(
+        &self,
+        img: &Image,
+        page: &Page,
+        frag: &BTreeSet<usize>,
+    ) -> Result<BTreeMap<usize, (String, Vec<CharRead>)>> {
         let (mut at, mut wins) = (Vec::new(), Vec::new());
         for (i, (t, _)) in page.rec.iter().enumerate() {
             let Some(ch) = page.chars[i].as_ref() else { continue };
-            if frag.contains(&i) || !t.contains('๕') || ch.is_empty() || ch.iter().map(|c| c.ch.as_str()).collect::<String>() != *t {
+            if frag.contains(&i)
+                || !t.contains('๕')
+                || ch.is_empty()
+                || ch.iter().map(|c| c.ch.as_str()).collect::<String>() != *t
+            {
                 continue;
             }
             let line = crop_line(img, &page.boxes[i], 0);
@@ -393,7 +425,8 @@ impl OpenThai {
         let probs = self.judge_nines(&wins)?;
         for (&(i, k), &p) in at.iter().zip(&probs) {
             if p as f64 >= self.cfg.judge9_threshold {
-                let mut ch = out.get(&i).map(|o| o.1.clone()).unwrap_or_else(|| page.chars[i].clone().unwrap_or_default());
+                let mut ch =
+                    out.get(&i).map(|o| o.1.clone()).unwrap_or_else(|| page.chars[i].clone().unwrap_or_default());
                 ch[k].ch = "๙".to_string();
                 out.insert(i, (ch.iter().map(|c| c.ch.as_str()).collect(), ch));
             }

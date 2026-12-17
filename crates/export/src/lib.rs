@@ -74,7 +74,13 @@ pub fn render(doc: &DocumentResult, pages: &[Image], format: Format) -> Result<V
 /// Writes `stem.<ext>` for every format into `dir`, each through a temporary file and a rename (no half-written
 /// files). Returns the paths written. The document's own source file is never overwritten: when `stem.<ext>` would
 /// be that file (a.pdf read and exported as PDF into the same folder), the exports are named `stem (OCR).<ext>`.
-pub fn write_all(doc: &DocumentResult, pages: &[Image], formats: &[Format], dir: &Path, stem: &str) -> Result<Vec<PathBuf>> {
+pub fn write_all(
+    doc: &DocumentResult,
+    pages: &[Image],
+    formats: &[Format],
+    dir: &Path,
+    stem: &str,
+) -> Result<Vec<PathBuf>> {
     std::fs::create_dir_all(dir)?;
     let source = std::fs::canonicalize(&doc.source_file).ok();
     let hits_source = |stem: &str| {

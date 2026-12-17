@@ -6,7 +6,7 @@
 use crate::settings::Settings;
 use crate::store::{DocMeta, Store};
 use anyhow::{Result, bail};
-use ingod_engine::{Device, OpenThai};
+use ingod_engine::{Device, Lang, OpenThai};
 use serde::Serialize;
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -34,6 +34,8 @@ pub struct JobView {
     pub outputs: Vec<String>,
     pub error: Option<String>,
     pub device: String,
+    /// Document language the job is read in.
+    pub lang: String,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -47,6 +49,8 @@ pub struct Request {
     /// Move each file here when read (hot folders); `remove` deletes it instead (inbox copies).
     pub move_to: Option<PathBuf>,
     pub remove: bool,
+    /// Document language (None: the settings').
+    pub lang: Option<Lang>,
 }
 
 pub struct Core {
@@ -120,8 +124,12 @@ impl Core {
 
     fn update(&self, id: u64, f: impl FnOnce(&mut JobView)) {
         let view = {
-            let Ok(mut jobs) = self.jobs.lock() else { return };
-            let Some(j) = jobs.iter_mut().find(|j| j.id == id) else { return };
+            let Ok(mut jobs) = self.jobs.lock() else {
+                return;
+            };
+            let Some(j) = jobs.iter_mut().find(|j| j.id == id) else {
+                return;
+            };
             f(j);
             j.clone()
         };
@@ -154,6 +162,7 @@ impl Core {
             outputs: Vec::new(),
             error: None,
             device: String::new(),
+            lang: req.lang.unwrap_or_else(|| self.settings().lang()).id().to_string(),
         };
         if let Ok(mut jobs) = self.jobs.lock() {
             jobs.push(view.clone());
@@ -204,7 +213,7 @@ impl Core {
     }
 
     fn worker(self: Arc<Self>, rx: mpsc::Receiver<(u64, Request)>) {
-        let mut engine: Option<(Device, OpenThai)> = None;
+        let mut engine: Option<(Device, Lang, OpenThai)> = None;
         while let Ok((id, req)) = rx.recv() {
             let cancel = self.cancels.lock().ok().and_then(|c| c.get(&id).cloned()).unwrap_or_default();
             if !cancel.load(Ordering::Relaxed) {
@@ -225,41 +234,63 @@ impl Core {
         }
     }
 
-    fn engine<'a>(&self, slot: &'a mut Option<(Device, OpenThai)>, want: Device) -> Result<&'a OpenThai> {
-        if slot.as_ref().is_none_or(|(d, _)| *d != want) {
+    fn engine<'a>(
+        &self,
+        slot: &'a mut Option<(Device, Lang, OpenThai)>,
+        want: Device,
+        lang: Lang,
+    ) -> Result<&'a OpenThai> {
+        if slot.as_ref().is_none_or(|(d, l, _)| *d != want || *l != lang) {
             *slot = None;
             let threads = ingod_onnx::threads(8);
-            let opened = match crate::ocr::open_engine(want, threads) {
-                Ok(e) => (want, e),
-                Err(e) if want == Device::Gpu => {
+            let opened = match crate::ocr::open_engine(lang, want, threads) {
+                Ok(e) => (want, lang, e),
+                Err(e) if want == Device::Gpu && ingod_engine::find_pack(lang).is_some() => {
                     self.emit("notice", json!({ "kind": "gpu_fallback", "detail": format!("{e:#}") }));
-                    (want, crate::ocr::open_engine(Device::Cpu, threads)?)
+                    (want, lang, crate::ocr::open_engine(lang, Device::Cpu, threads)?)
                 }
                 Err(e) => return Err(e),
             };
             *slot = Some(opened);
         }
-        Ok(&slot.as_ref().expect("engine just opened").1)
+        Ok(&slot.as_ref().expect("engine just opened").2)
     }
 
-    fn run_job(&self, id: u64, req: &Request, cancel: &AtomicBool, slot: &mut Option<(Device, OpenThai)>) -> Result<()> {
+    fn run_job(
+        &self,
+        id: u64,
+        req: &Request,
+        cancel: &AtomicBool,
+        slot: &mut Option<(Device, Lang, OpenThai)>,
+    ) -> Result<()> {
         let settings = self.settings();
         let total: usize = req.files.iter().map(|f| ingod_docio::page_count(f).unwrap_or(1)).sum();
-        let engine = self.engine(slot, settings.device())?;
+        let engine = self.engine(slot, settings.device(), req.lang.unwrap_or_else(|| settings.lang()))?;
         let device = engine.device().name().to_string();
         self.update(id, |j| {
             j.state = "reading".into();
             j.pages = total;
             j.device = device.clone();
         });
-        let formats = req.formats.clone().unwrap_or_else(|| if settings.auto_export { settings.formats() } else { Vec::new() });
-        let groups: Vec<Vec<&PathBuf>> = if req.merge { vec![req.files.iter().collect()] } else { req.files.iter().map(|f| vec![f]).collect() };
+        let formats =
+            req.formats.clone().unwrap_or_else(|| if settings.auto_export { settings.formats() } else { Vec::new() });
+        let groups: Vec<Vec<&PathBuf>> =
+            if req.merge { vec![req.files.iter().collect()] } else { req.files.iter().map(|f| vec![f]).collect() };
         let mut done = 0usize;
         let mut errors = Vec::new();
         for group in groups {
             let started = Instant::now();
             let first = group[0];
-            let name = first.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "document".into());
+            let mut name =
+                first.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "document".into());
+            // inbox copies are named `<id>-<original name>`: the document keeps the original name
+            if req.remove
+                && let Some((id, rest)) = name.split_once('-')
+                && !rest.is_empty()
+                && id.chars().all(|c| c.is_ascii_hexdigit())
+            {
+                name = rest.to_string();
+            }
             let mut draft = self.store.draft(&name, &first.display().to_string())?;
             let mut failed = None;
             for file in &group {

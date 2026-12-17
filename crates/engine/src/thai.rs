@@ -168,7 +168,11 @@ pub fn decimal_comma(text: &str) -> String {
             }
             if j - i <= 3 {
                 let mut k = j;
-                while k + 3 < c.len() && c[k] == ',' && c[k + 1..k + 4].iter().all(|&d| is_digit(d)) && !(k + 4 < c.len() && is_digit(c[k + 4])) {
+                while k + 3 < c.len()
+                    && c[k] == ','
+                    && c[k + 1..k + 4].iter().all(|&d| is_digit(d))
+                    && !(k + 4 < c.len() && is_digit(c[k + 4]))
+                {
                     k += 4;
                 }
                 if k + 2 < c.len() && c[k] == ',' && is_digit(c[k + 1]) && is_digit(c[k + 2]) && !blocks(c.get(k + 3)) {
@@ -240,7 +244,10 @@ pub fn base(text: &str) -> String {
     text.replace('\u{0E33}', "\u{0E32}")
         .chars()
         .filter(|&c| {
-            !(c == '\u{0E31}' || ('\u{0E34}'..='\u{0E3A}').contains(&c) || ('\u{0E47}'..='\u{0E4E}').contains(&c) || c.is_whitespace())
+            !(c == '\u{0E31}'
+                || ('\u{0E34}'..='\u{0E3A}').contains(&c)
+                || ('\u{0E47}'..='\u{0E4E}').contains(&c)
+                || c.is_whitespace())
         })
         .collect()
 }

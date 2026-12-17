@@ -22,7 +22,18 @@ use std::time::{SystemTime, UNIX_EPOCH};
 pub const IDENTIFIER: &str = "com.ingodstudio.ingodocr";
 const PREVIEW_SIDE: usize = 1600;
 
+static DATA: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+
+/// Sets the data folder the system gave the app (Android); on Windows it comes from INGODOCR_DATA or LOCALAPPDATA.
+#[cfg(mobile)]
+pub fn set_data_dir(dir: PathBuf) {
+    let _ = DATA.set(dir);
+}
+
 pub fn data_dir() -> PathBuf {
+    if let Some(p) = DATA.get() {
+        return p.clone();
+    }
     if let Some(p) = std::env::var_os("INGODOCR_DATA") {
         return PathBuf::from(p);
     }
@@ -76,7 +87,8 @@ pub struct Draft {
 impl Store {
     pub fn open(root: PathBuf) -> Result<Self> {
         for sub in ["docs", "inbox", "godo", "chatgpt"] {
-            std::fs::create_dir_all(root.join(sub)).with_context(|| format!("cannot create {}", root.join(sub).display()))?;
+            std::fs::create_dir_all(root.join(sub))
+                .with_context(|| format!("cannot create {}", root.join(sub).display()))?;
         }
         Ok(Self { root })
     }
@@ -129,12 +141,14 @@ impl Store {
     }
 
     pub fn meta(&self, id: &str) -> Result<DocMeta> {
-        let b = std::fs::read(self.doc_dir(id)?.join("meta.json")).with_context(|| format!("unknown document '{id}'"))?;
+        let b =
+            std::fs::read(self.doc_dir(id)?.join("meta.json")).with_context(|| format!("unknown document '{id}'"))?;
         Ok(serde_json::from_slice(&b)?)
     }
 
     pub fn load(&self, id: &str) -> Result<DocumentResult> {
-        let b = std::fs::read(self.doc_dir(id)?.join("doc.json")).with_context(|| format!("unknown document '{id}'"))?;
+        let b =
+            std::fs::read(self.doc_dir(id)?.join("doc.json")).with_context(|| format!("unknown document '{id}'"))?;
         Ok(serde_json::from_slice(&b)?)
     }
 

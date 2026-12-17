@@ -4,29 +4,41 @@
 
 use anyhow::{Context, Result, bail};
 use ingod_contracts::{DocumentResult, PageResult};
-use ingod_engine::{Device, OpenThai};
+use ingod_engine::{Device, Lang, OpenThai};
 use ingod_export::Format;
 use ingod_imaging::Image;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-pub fn open_engine(device: Device, threads: usize) -> Result<OpenThai> {
-    let Some(dir) = ingod_engine::find_openthai() else {
+pub fn open_engine(lang: Lang, device: Device, threads: usize) -> Result<OpenThai> {
+    if ingod_engine::find_openthai().is_none() {
         bail!(
             "The Thai/English model pack ({}) is not installed. Reinstall INGODOCR, or set INGODOCR_OPENTHAI to its folder.",
             ingod_engine::OPENTHAI_PACK
         );
-    };
-    OpenThai::open(&dir, threads, device)
+    }
+    if ingod_engine::find_pack(lang).is_none() {
+        bail!(
+            "The {} language pack is not installed: Settings → Document language, or ingodocr.exe --cli packs install {}.",
+            lang.id(),
+            lang.id()
+        );
+    }
+    ingod_engine::open(lang, threads, device)
 }
 
 /// Reads every page of a picture or PDF: `each(index, total, picture, page)`; page indexes start at `first`.
-pub fn read_file(engine: &OpenThai, path: &Path, first: usize, mut each: impl FnMut(usize, usize, Image, PageResult) -> Result<()>) -> Result<usize> {
+pub fn read_file(
+    engine: &OpenThai,
+    path: &Path,
+    first: usize,
+    mut each: impl FnMut(usize, usize, Image, PageResult) -> Result<()>,
+) -> Result<usize> {
     let device = engine.device();
     ingod_docio::for_each_page(path, |i, total, img| {
         let read = engine.read(&img).with_context(|| format!("reading page {} of {}", i + 1, path.display()))?;
-        let page = ingod_engine::to_page(&read, first + i, img.width, img.height, device);
+        let page = ingod_engine::to_page(engine, &read, first + i, img.width, img.height, device);
         each(i, total, img, page)
     })
 }
@@ -39,6 +51,7 @@ pub struct Job {
     pub out: Option<PathBuf>,
     /// One document of all inputs (pages in the order given) instead of one per file.
     pub merge: bool,
+    pub lang: Lang,
     pub device: Device,
     pub threads: usize,
 }
@@ -59,7 +72,7 @@ pub struct Report {
     pub ok: bool,
     pub engine: String,
     pub device: String,
-    pub credit: &'static str,
+    pub credit: String,
     pub results: Vec<FileResult>,
 }
 
@@ -85,7 +98,7 @@ pub fn run(job: &Job, with_text: bool) -> Result<Report> {
             bail!("{}: file not found", f.display());
         }
     }
-    let engine = open_engine(job.device, job.threads)?;
+    let engine = open_engine(job.lang, job.device, job.threads)?;
     let mut results = Vec::new();
     let (mut all_pages, mut all_images) = (Vec::new(), Vec::new());
     for file in &job.files {
@@ -106,23 +119,42 @@ pub fn run(job: &Job, with_text: bool) -> Result<Report> {
             all_images.extend(images);
         } else {
             let doc = DocumentResult::new(file.display().to_string(), pages);
-            outputs = paths(ingod_export::write_all(&doc, &images, &job.formats, &folder(&job.out, file), &stem(file, "page"))?);
+            outputs = paths(ingod_export::write_all(
+                &doc,
+                &images,
+                &job.formats,
+                &folder(&job.out, file),
+                &stem(file, "page"),
+            )?);
         }
-        results.push(FileResult { input: file.display().to_string(), pages: n, lines, seconds: started.elapsed().as_secs_f64(), outputs, text });
+        results.push(FileResult {
+            input: file.display().to_string(),
+            pages: n,
+            lines,
+            seconds: started.elapsed().as_secs_f64(),
+            outputs,
+            text,
+        });
     }
     if job.merge {
         let first = &job.files[0];
         let doc = DocumentResult::new(first.display().to_string(), all_pages);
-        let outputs = paths(ingod_export::write_all(&doc, &all_images, &job.formats, &folder(&job.out, first), &stem(first, "document"))?);
+        let outputs = paths(ingod_export::write_all(
+            &doc,
+            &all_images,
+            &job.formats,
+            &folder(&job.out, first),
+            &stem(first, "document"),
+        )?);
         if let Some(last) = results.last_mut() {
             last.outputs = outputs;
         }
     }
     Ok(Report {
         ok: true,
-        engine: ingod_engine::OPENTHAI_PACK.to_string(),
+        engine: engine.name.clone(),
         device: engine.device().name().to_string(),
-        credit: ingod_engine::openthai::CREDIT,
+        credit: engine.credit.clone(),
         results,
     })
 }
