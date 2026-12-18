@@ -93,8 +93,19 @@ Android (ไม่ต้องมี Android Studio): `.\tools\android-setup.ps1
 ตราบที่รายได้หรือเงินทุนรวมไม่เกิน 100,000 USD ส่วนการขายหรือให้บริการแอปเป็นซอฟต์แวร์ต้องขอ Commercial License
 แต่ละรุ่นเปลี่ยนเป็น GPL-2.0-or-later เมื่อครบ 4 ปี · สรุปภาษาไทย: [docs/LICENSE.th.md](docs/LICENSE.th.md) · ฉบับจริง: [LICENSE](LICENSE)
 
-โมเดลและส่วนประกอบของผู้อื่นใช้ไลเซนส์ของเจ้าของ: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
-OCR ภาษาไทยโดย **OpenThai2.2-OCR-Text ของ iApp Technology Co., Ltd. (Apache-2.0)**
+### โมเดลในแอป
+
+ไลเซนส์ของ INGODOCR ข้างบนครอบคลุมเฉพาะโค้ดของ INGODSTUDIO **โมเดลไม่ใช่ของเรา** ยังเป็นของเจ้าของแต่ละราย และใช้ไลเซนส์ของเจ้าของ
+โมเดลทุกตัวที่แอปใช้เป็น **Apache-2.0** ซึ่งอนุญาตให้แจกต่อได้ ถ้าระบุที่มาและแนบไลเซนส์ไปด้วย
+ไฟล์ไลเซนส์และ NOTICE อยู่ในโฟลเดอร์ `third-party` และ `packs` ของตัวติดตั้ง และใน `assets/licenses` ของ APK
+
+| โมเดล | ใช้อ่าน | เจ้าของ | ไลเซนส์ | แอปได้มาอย่างไร |
+| --- | --- | --- | --- | --- |
+| [OpenThai2.2-OCR-Text](https://huggingface.co/iapp/OpenThai2.2-OCR-Text-20261127) | ไทย อังกฤษ | iApp Technology Co., Ltd. (มีส่วนของ PaddlePaddle Authors) | Apache-2.0 | **แนบมาในตัวติดตั้งและ APK** ไฟล์ตรงกับต้นฉบับทุกไบต์ ไม่ได้แก้ |
+| [PP-OCRv6_small_rec](https://huggingface.co/PaddlePaddle/PP-OCRv6_small_rec_onnx) | จีน ญี่ปุ่น | PaddlePaddle Authors | Apache-2.0 | **ไม่ได้แนบ** แอปดาวน์โหลดจาก Hugging Face ของ PaddlePaddle โดยตรงเมื่อคุณเลือกภาษา (ตรึงคอมมิตและ SHA-256) |
+| [korean_PP-OCRv5_mobile_rec](https://huggingface.co/PaddlePaddle/korean_PP-OCRv5_mobile_rec_onnx) | เกาหลี | PaddlePaddle Authors | Apache-2.0 | **ไม่ได้แนบ** ดาวน์โหลดจากต้นทางเหมือนข้างบน |
+
+INGODSTUDIO ไม่ได้ฝึกหรือแก้โมเดลเหล่านี้ และไม่ได้เก็บไว้บนเซิร์ฟเวอร์ของเรา ส่วนประกอบอื่นทั้งหมด: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
 
 <a id="english"></a>
 
@@ -191,5 +202,18 @@ processing documents while Total Finances stay at or below USD 100,000; operatin
 software product or service needs a Commercial License. Each version becomes GPL-2.0-or-later four years after its
 first release. Full text: [LICENSE](LICENSE) · Thai summary: [docs/LICENSE.th.md](docs/LICENSE.th.md).
 
-Models and other components keep their own licenses: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-Thai OCR by **OpenThai2.2-OCR-Text, iApp Technology Co., Ltd. (Apache-2.0)**.
+### Models
+
+The INGODOCR license above covers INGODSTUDIO's code only. **The models are not ours**: they belong to their authors
+and keep their own licenses. Every model the app uses is **Apache-2.0**, which allows redistribution with credit and
+the license text. Those texts and NOTICE files ship in the installer's `third-party` and `packs` folders and in the
+APK's `assets/licenses`.
+
+| Model | Reads | Author | License | How the app gets it |
+| --- | --- | --- | --- | --- |
+| [OpenThai2.2-OCR-Text](https://huggingface.co/iapp/OpenThai2.2-OCR-Text-20261127) | Thai, English | iApp Technology Co., Ltd. (with parts by the PaddlePaddle Authors) | Apache-2.0 | **Shipped in the installer and the APK**, byte for byte as published, unmodified |
+| [PP-OCRv6_small_rec](https://huggingface.co/PaddlePaddle/PP-OCRv6_small_rec_onnx) | Chinese, Japanese | PaddlePaddle Authors | Apache-2.0 | **Not shipped**: downloaded straight from PaddlePaddle's Hugging Face page when you pick the language (pinned commit, SHA-256 checked) |
+| [korean_PP-OCRv5_mobile_rec](https://huggingface.co/PaddlePaddle/korean_PP-OCRv5_mobile_rec_onnx) | Korean | PaddlePaddle Authors | Apache-2.0 | **Not shipped**: downloaded from the source as above |
+
+INGODSTUDIO did not train or change these models and does not host them. All other components:
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

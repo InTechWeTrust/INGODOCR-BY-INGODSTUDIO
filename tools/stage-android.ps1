@@ -42,8 +42,8 @@ foreach ($a in $abis) {
 $lic = Join-Path $root 'resources\android\assets\licenses'
 Copy-Item (Join-Path $root 'LICENSE') (Join-Path $lic 'LICENSE-INGODOCR.txt') -Force
 Copy-Item (Join-Path $root 'THIRD_PARTY_NOTICES.md') $lic -Force
-Copy-Item (Join-Path $root 'third-party\LICENSE-Apache-2.0.txt') $lic -Force
-Copy-Item (Join-Path $root 'third-party\OpenThai2.2-OCR-Text-NOTICE.txt') $lic -Force
+Get-ChildItem (Join-Path $root 'third-party') -File | ForEach-Object { Copy-Item $_.FullName $lic -Force }  # Apache-2.0, OpenThai NOTICE, ONNX Runtime MIT
+Get-ChildItem (Join-Path $root 'ui\fonts') -Filter 'OFL-*.txt' | ForEach-Object { Copy-Item $_.FullName $lic -Force }
 $llvm = Join-Path $ndkHome 'toolchains\llvm\prebuilt\windows-x86_64\NOTICE'
 if (Test-Path $llvm) { Copy-Item $llvm (Join-Path $lic 'NOTICE-android-ndk-llvm.txt') -Force }
 Get-ChildItem -Recurse (Join-Path $root 'resources\android') -File | Select-Object FullName, Length
