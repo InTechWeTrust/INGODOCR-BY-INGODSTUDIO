@@ -1,6 +1,6 @@
-<p align="center"><img src="docs/images/banner.png" alt="INGOD Studio: Research. Curate. Share."></p>
-
 # INGODOCR · by INGODSTUDIO
+
+![INGOD Studio](docs/images/banner.png)
 
 > **ภาษาไทยอยู่ด้านบน ฉบับภาษาอังกฤษอยู่ด้านล่าง → [English version below](#english)**
 
@@ -10,6 +10,20 @@
 
 **แอป OCR อ่านเอกสารภาษาไทย อังกฤษ จีน ญี่ปุ่น และเกาหลี ทำงานในเครื่องของคุณเอง** (Windows และ Android) พัฒนาโดย **[INGODSTUDIO · ingodstudio.com](https://ingodstudio.com)**
 เขียนด้วย Rust + Tauri ใช้ CPU เป็นค่าเริ่มต้น มีโหมดเร็วผ่านการ์ดจอ ไม่มี Python ส่งออกได้ PDF (ค้นหาได้), Word, Excel, Markdown และ TXT
+
+### ⬇ ดาวน์โหลด
+
+#### [**INGODOCR-windows-x64-setup.exe · รุ่นล่าสุด**](https://github.com/InTechWeTrust/INGODOCR-BY-INGODSTUDIO/releases/latest/download/INGODOCR-windows-x64-setup.exe) · Windows 10/11 64-bit · ~20 MB
+
+#### [**INGODOCR-android-arm64.apk · รุ่นล่าสุด**](https://github.com/InTechWeTrust/INGODOCR-BY-INGODSTUDIO/releases/latest/download/INGODOCR-android-arm64.apk) · Android 7.0 ขึ้นไป (ARM 64-bit) · ~55 MB
+
+| | |
+| --- | --- |
+| ตัวติดตั้ง Windows | ราว 20 MB มีโมเดลภาษาไทย·อังกฤษและ PDFium ในตัว ติดตั้งแล้วใช้ได้เลย ลิงก์นี้ให้รุ่นล่าสุดเสมอ ถอนได้จาก "แอปที่ติดตั้ง" ของ Windows |
+| แอป Android | คัดลอก APK ลงมือถือแล้วแตะเพื่อติดตั้ง (ต้องอนุญาต "ติดตั้งจากแหล่งที่ไม่รู้จัก") |
+| ภาษาเพิ่ม | จีน·ญี่ปุ่น (~20 MB) และเกาหลี (~13 MB) กดดาวน์โหลดในแอปเมื่อเลือกภาษา |
+| ยังไม่ได้เซ็น | Windows SmartScreen อาจเตือน ให้กด "ข้อมูลเพิ่มเติม" แล้ว "เรียกใช้ต่อไป" · APK เซ็นด้วยกุญแจทดสอบ |
+| SHA-256 | [SHA256SUMS.txt](https://github.com/InTechWeTrust/INGODOCR-BY-INGODSTUDIO/releases/latest/download/SHA256SUMS.txt) (รุ่นล่าสุด) · ทุกรุ่น: [Releases](https://github.com/InTechWeTrust/INGODOCR-BY-INGODSTUDIO/releases) |
 
 > **สถานะ: 0.1.0 · P1** ตัวติดตั้ง Windows 19.7 MB และแอป Android (APK 55 MB) ใช้ได้ทันทีหลังติดตั้ง · ภาษาจีน ญี่ปุ่น เกาหลี
 > ดาวน์โหลดเมื่อเลือก · สแกนผ่านไดรเวอร์ Windows/eSCL และถ่ายรัวอัตโนมัติบนมือถือตามมาตามแผนใน [docs/PLAN.md](docs/PLAN.md)
@@ -57,6 +71,9 @@ Android (ไม่ต้องมี Android Studio): `.\tools\android-setup.ps1
 เครื่องมือนักพัฒนา (ไม่มี Python): `cargo xtask check` (กติกาโค้ด: ไฟล์ละไม่เกิน 1,500 บรรทัด) · `cargo xtask bench` ·
 `cargo test --release --workspace` (รวมเทสต์ parity เทียบกับต้นฉบับ และเทสต์ทางมือถือตั้งแต่อัปโหลดจนได้เอกสาร)
 
+ตอนออก release ให้อัปโหลดไฟล์ด้วยชื่อคงที่ `INGODOCR-windows-x64-setup.exe`, `INGODOCR-android-arm64.apk` และ
+`SHA256SUMS.txt` แล้วตั้งเป็น Latest (ไม่ใช่ pre-release) เพราะลิงก์ดาวน์โหลดด้านบนชี้ไปที่ `releases/latest/download/<ชื่อไฟล์>`
+
 ### ไลเซนส์
 
 **Business Source License 1.1** พร้อม Additional Use Grant ของ INGODSTUDIO (แบบเดียวกับ INGODVDO): ใช้ประมวลผลเอกสารได้ฟรี
@@ -73,6 +90,20 @@ OCR ภาษาไทยโดย **OpenThai2.2-OCR-Text ของ iApp Technol
 **An OCR app for Thai, English, Chinese, Japanese and Korean documents that runs on your own device** (Windows and Android), by **[INGODSTUDIO · ingodstudio.com](https://ingodstudio.com)**.
 Written in Rust + Tauri, CPU by default with a GPU fast mode, no Python. Exports a searchable PDF, Word, Excel,
 Markdown and TXT.
+
+### ⬇ Download
+
+#### [**INGODOCR-windows-x64-setup.exe · latest**](https://github.com/InTechWeTrust/INGODOCR-BY-INGODSTUDIO/releases/latest/download/INGODOCR-windows-x64-setup.exe) · Windows 10/11 64-bit · ~20 MB
+
+#### [**INGODOCR-android-arm64.apk · latest**](https://github.com/InTechWeTrust/INGODOCR-BY-INGODSTUDIO/releases/latest/download/INGODOCR-android-arm64.apk) · Android 7.0+ (ARM 64-bit) · ~55 MB
+
+| | |
+| --- | --- |
+| Windows installer | About 20 MB with the Thai·English model and PDFium inside; ready right after installing. The link always gives the latest release. Uninstall from Windows' Installed apps. |
+| Android app | Copy the APK to the phone and tap it (allow "install unknown apps"). |
+| More languages | Chinese·Japanese (~20 MB) and Korean (~13 MB) download in the app when you pick them. |
+| Not signed yet | Windows SmartScreen may warn: choose "More info", then "Run anyway" · the APK is signed with a debug key. |
+| SHA-256 | [SHA256SUMS.txt](https://github.com/InTechWeTrust/INGODOCR-BY-INGODSTUDIO/releases/latest/download/SHA256SUMS.txt) (latest) · all releases: [Releases](https://github.com/InTechWeTrust/INGODOCR-BY-INGODSTUDIO/releases) |
 
 > **Status: 0.1.0 · P1.** A 19.7 MB Windows installer and an Android app (55 MB APK), both ready right after
 > installing. Chinese, Japanese and Korean download when picked. Scanning through Windows drivers / eSCL and hands-free
@@ -122,6 +153,10 @@ yourself) → `.\tools\stage-android.ps1` (Android PDFium, pinned SHA-256) → `
 
 Developer tasks (no Python): `cargo xtask check` (code rules: at most 1,500 lines a file) · `cargo xtask bench` ·
 `cargo test --release --workspace` (includes the parity test and an end-to-end phone upload test).
+
+When releasing, upload the files under fixed names, `INGODOCR-windows-x64-setup.exe`, `INGODOCR-android-arm64.apk`
+and `SHA256SUMS.txt`, and mark the release Latest (not pre-release): the download links above use
+`releases/latest/download/<name>`.
 
 ### License
 
