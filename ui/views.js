@@ -204,7 +204,7 @@ function renderSettings(root, focus) {
     } }, t('save'))),
     h('div', { class: 'card about' }, h('h3', {}, t('about')),
       h('p', {}, `INGODOCR ${S.info.version} · ${S.info.gpu_built ? 'CPU + GPU (DirectML)' : 'CPU'}`),
-      h('p', {}, S.info.credit), (S.info.packs || []).filter((p) => p.installed && !p.builtin).map((p) => h('p', {}, p.credit)),
+      h('p', {}, S.info.credit), (S.info.packs || []).filter((p) => p.installed && p.lang !== 'th').map((p) => h('p', {}, p.credit)),
       h('p', {}, 'PDFium (BSD-3-Clause / Apache-2.0) · ONNX Runtime (MIT) · Anuphan, Mali (OFL)'),
       h('p', {}, t('license')), h('p', { class: 'muted' }, t('data_folder') + ': ' + S.info.data))));
   if (focus) setTimeout(() => document.getElementById(focus)?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 30);

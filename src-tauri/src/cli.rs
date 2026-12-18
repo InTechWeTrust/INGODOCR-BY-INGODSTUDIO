@@ -18,7 +18,8 @@ Usage:
   ingodocr.exe --cli ocr <pdf or picture>... [--to pdf,md,docx,xlsx,txt|all] [--out <folder>] [--merge] [--text] [--fast]
                                               [--lang th|zh-ja|ko]
   ingodocr.exe --cli formats | doctor | version | board
-  ingodocr.exe --cli packs [install|remove <zh-ja|ko>]   (document language packs)
+  ingodocr.exe --cli models [scan|remove <th|zh-ja|ko>]  (models: INGODOCR ships and downloads none; put the
+                                              files from each owner's page in the Models folder, then scan)
   ingodocr.exe --cli godo <message>           (GODO, with the brain chosen in Settings)
   ingodocr.exe --watch                        (read the hot folders without a window)
   ingodocr.exe [files...]                     (open the window and read the files)
@@ -70,12 +71,11 @@ pub fn run(args: &[String]) -> Result<()> {
         "doctor" => doctor(),
         "godo" if args.len() > 1 => run_json(&json!({ "op": "godo", "message": args[1..].join(" ") })),
         "board" => run_json(&json!({ "op": "board" })),
-        "packs" => match (args.get(1).map(String::as_str), args.get(2)) {
+        "models" | "packs" => match (args.get(1).map(String::as_str), args.get(2)) {
             (None, _) => run_json(&json!({ "op": "packs" })),
-            (Some(act @ ("install" | "remove")), Some(lang)) => {
-                run_json(&json!({ "op": format!("{act}_pack"), "lang": lang }))
-            }
-            _ => Err(usage("packs | packs install <zh-ja|ko> | packs remove <zh-ja|ko>")),
+            (Some("scan"), _) => run_json(&json!({ "op": "scan_models" })),
+            (Some("remove"), Some(lang)) => run_json(&json!({ "op": "remove_pack", "lang": lang })),
+            _ => Err(usage("models | models scan | models remove <th|zh-ja|ko>")),
         },
         other => Err(usage(format!("Unknown command '{other}'."))),
     }
@@ -176,20 +176,14 @@ fn run_json(req: &Value) -> Result<()> {
             }
             emit(&json!({ "ok": true, "settings": core.save_settings(serde_json::from_value(merged)?)? }))
         }
-        Some("packs") => emit(&json!({ "ok": true, "packs": crate::packs::state() })),
-        Some("install_pack") => {
-            let lang = lang_of(req)?.ok_or_else(|| usage("install_pack needs \"lang\": \"zh-ja\" or \"ko\""))?;
-            let mut last = 0;
-            let dir = crate::packs::install(lang, &mut |done, total| {
-                let pct = done * 100 / total.max(1);
-                if pct >= last + 10 && !std::io::stdout().is_terminal() {
-                    last = pct;
-                } else if pct >= last + 10 {
-                    last = pct;
-                    eprintln!("{} {pct}%", lang.id());
-                }
-            })?;
-            emit(&json!({ "ok": true, "lang": lang.id(), "path": dir }))
+        Some("packs") => {
+            emit(&json!({ "ok": true, "models_dir": crate::packs::root(), "packs": crate::packs::state() }))
+        }
+        Some("scan_models") => {
+            let mut out = crate::packs::scan()?;
+            out["ok"] = true.into();
+            out["models_dir"] = json!(crate::packs::root());
+            emit(&out)
         }
         Some("remove_pack") => {
             let lang = lang_of(req)?.ok_or_else(|| usage("remove_pack needs \"lang\""))?;
@@ -248,6 +242,7 @@ fn doctor() -> Result<()> {
         "version": env!("CARGO_PKG_VERSION"),
         "openthai_pack": pack.map(|p| p.display().to_string()),
         "packs": crate::packs::state(),
+        "models_dir": crate::packs::root().display().to_string(),
         "pdf_ready": ingod_docio::pdf_ready(),
         "data": crate::store::data_dir().display().to_string(),
         "gpu_build": ingod_onnx::gpu_built(),

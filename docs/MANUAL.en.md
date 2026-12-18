@@ -5,7 +5,12 @@
 ## 1. Install
 
 1. Double-click `INGODOCR_0.1.0_x64-setup.exe` and click through (per-user, no administrator rights).
-2. Open **INGODOCR** from Start. It works at once; the Thai/English model comes with the installer.
+2. Open **INGODOCR** from Start.
+3. **Download the model yourself** (once). INGODOCR does not distribute models and does not download them: go to
+   **Settings → Models**, press **Download page** on "Thai · English", read the license on its owner's page (iApp
+   Technology) and download all 8 files the app lists (7.9 MB in all) → press **Folder** and drop them all in (no
+   sub-folders), or press **Add model files…** and pick them → press **Rescan**: the app checks each SHA-256 and puts
+   them in place. Every file's link is also in the [README, Models](../README.md#-models-download-them-from-their-owners-pages-drop-them-in-one-folder).
 
 ## 2. Read documents
 
@@ -31,16 +36,17 @@ Jobs enter the **Queue** at once; the blue bar shows pages read; **Cancel** any 
 Under the open button is the **Document language** row: pick the language of the documents you are about to read
 (each one also reads English mixed in).
 
-| Language | Model | Size |
+| Language | Model (you download it) | Files |
 | --- | --- | --- |
-| Thai · English (default) | OpenThai2.2-OCR-Text (iApp), comes with the app | — |
-| Chinese (simplified, traditional) · Japanese · English | PP-OCRv6_small_rec (PaddlePaddle); reads vertical text, columns right to left | 20 MB download, once |
-| Korean · English | korean_PP-OCRv5_mobile_rec (PaddlePaddle) | 13 MB download, once |
+| Thai · English (default, always needed) | OpenThai2.2-OCR-Text (iApp Technology, Apache-2.0) | 8 files · 7.9 MB |
+| Chinese (simplified, traditional) · Japanese · English | PP-OCRv6_small_rec (PaddlePaddle, Apache-2.0); reads vertical text, columns right to left | `inference.onnx` + `inference.yml` · 20.3 MB |
+| Korean · English | korean_PP-OCRv5_mobile_rec (PaddlePaddle, Apache-2.0) | `inference.onnx` + `inference.yml` · 12.9 MB |
 
-The first time you pick Chinese/Japanese or Korean the app asks, then downloads the pack from PaddlePaddle's Hugging
-Face pages (Apache-2.0) and checks every file's SHA-256. Progress, cancel and remove are in **Settings → Document
-language**. Only the model is downloaded; your documents go nowhere. The language you pick stays for the next jobs
-until you change it.
+A language without its model shows ⚠; pressing it takes you to **Settings → Models**, where you add it as in §1
+(the other languages find lines with the Thai model, so that one is always needed). Both PaddlePaddle models publish
+`inference.onnx`: drop both into the same folder anyway; the browser names the second `inference (1).onnx` and the app
+tells them apart by SHA-256. Nothing is sent anywhere; your documents stay on the computer. The language you pick stays
+for the next jobs until you change it.
 
 ## 3. Review and correct
 
@@ -92,7 +98,7 @@ or delete your original files.
 
 ## 7. Settings (all of them)
 
-Mode (normal CPU / fast GPU) · document language and language packs · export formats + export at once · several dropped files = one document · output folder ·
+Mode (normal CPU / fast GPU) · models (folder, add files, rescan, remove) · export formats + export at once · several dropped files = one document · output folder ·
 scan folders · GODO's brain · days to keep documents in the app (default 30) · screen language and dark theme sit at
 the bottom left.
 
@@ -105,23 +111,26 @@ and the ChatGPT sign-in. Your exports (Documents\INGODOCR) and original files st
 
 | Problem | Do this |
 | --- | --- |
-| "Model missing" or "PDFium is missing" | Reinstall over the top |
+| "Model missing" | A model is not in place or is incomplete: Settings → Models, download the missing files, drop them in, press **Rescan** |
+| "PDFium is missing" | Reinstall over the top |
 | GPU mode does not start | The app reads on the CPU instead and says so; update the graphics driver |
 | The phone cannot open the link | Same Wi-Fi for both, and allow INGODOCR in Windows Firewall (private networks) |
 | GODO says the brain does not answer | Start the local server, or connect ChatGPT again |
 | Check the install from PowerShell | `& "$env:LOCALAPPDATA\INGODOCR\ingodocr.exe" --cli doctor` |
-| A language pack does not download | It needs the internet; press download again (a partial download is thrown away, nothing is left stuck) |
+| Rescan says a file is not a model it knows | The download is incomplete or from another commit: download it again from the app's link (the links are pinned to a commit) |
 
 ## 10. The Android app
 
 1. Copy `INGODOCR-android.apk` to the phone (Android 7.0 or newer, 64-bit ARM: nearly every phone since 2017), tap it
    and allow "install unknown apps" once.
-2. Open **INGODOCR**. It works at once: the Thai model is inside the app and everything is read on the phone itself.
+2. Open **INGODOCR** → **Settings → Models**, press **Download page**, download every file to the phone, then press
+   **Add model files…** and pick them: the app checks each SHA-256 and puts them in place (it neither ships nor downloads
+   models). After that everything is read on the phone itself.
 3. **📂 Open files** picks PDF files or pictures (several at once) · **📷 Camera** opens the phone's camera; confirm the
    picture and the page joins the queue.
 4. Exports go to the phone's **Documents/INGODOCR** (open them with the Files app and share them on). On Android 10
    and older they stay in the app's own storage.
-5. Chinese, Japanese and Korean packs download as on the computer · GODO works with a ChatGPT account (the local
+5. Chinese, Japanese and Korean models are added the same way as in step 2 · GODO works with a ChatGPT account (the local
    brain is for the computer only).
 6. Uninstall: long-press the icon → Uninstall. Documents kept in the app go with it; Documents/INGODOCR stays.
 

@@ -4,7 +4,7 @@
 #   libpdfium.so      PDFium (bblanchon/pdfium-binaries, BSD-3-Clause / Apache-2.0), pinned release and SHA-256
 #   libc++_shared.so  the C++ runtime from the Android NDK (ONNX Runtime needs it)
 # and their licence texts into resources\android\assets\licenses (the APK's assets/licenses).
-# The OpenThai model goes into the app itself (src-tauri\src\mobile.rs), from tools\stage-resources.ps1.
+# No model goes into the APK: people download the models from their owners' pages and add them in the app.
 #   .\tools\stage-android.ps1
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'

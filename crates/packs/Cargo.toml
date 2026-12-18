@@ -3,12 +3,10 @@ name = "ingod-packs"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "INGODOCR language packs: the catalogue (PaddlePaddle's recognizers pinned by commit and SHA-256) and their download"
+description = "INGODOCR models: the catalogue (each file pinned by commit, size and SHA-256) and putting the files the person downloaded in place"
 
 [dependencies]
 anyhow.workspace = true
 serde_json.workspace = true
 ingod-engine.workspace = true
 sha2 = "0.11"
-ingod-net.workspace = true
-reqwest = { version = "0.13", default-features = false, features = ["blocking", "rustls"] }

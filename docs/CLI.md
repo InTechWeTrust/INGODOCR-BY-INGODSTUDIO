@@ -23,9 +23,9 @@ ingodocr.exe --cli ocr scan.pdf photo.jpg --to pdf,docx
 | `--threads N` | จำนวนเธรด CPU |
 | `--lang th\|zh-ja\|ko` | ภาษาเอกสาร: `th` ไทย·อังกฤษ (ค่าเริ่ม), `zh-ja` จีน·ญี่ปุ่น·อังกฤษ (รวมแนวตั้ง), `ko` เกาหลี·อังกฤษ · ชื่ออื่นที่รับได้ เช่น `zh`, `ja`, `cjk`, `kr` · ภาษาที่ไม่รู้จักออกด้วยรหัส 2 |
 
-คำสั่งอื่น: `formats`, `doctor` (ตรวจแพ็กโมเดล แพ็กภาษา PDFium และโฟลเดอร์ข้อมูล), `version`, `board` (คิวและเอกสารในแอป),
-`godo <ข้อความ>` (สั่งโกโดด้วยสมองที่เลือกไว้ในตั้งค่า), `packs` (ภาษาที่มีและที่ติดตั้งแล้ว),
-`packs install zh-ja` / `packs install ko` (ดาวน์โหลดแพ็กภาษา ตรวจ SHA-256 ลงโฟลเดอร์ข้อมูลของแอป), `packs remove <ภาษา>`
+คำสั่งอื่น: `formats`, `doctor` (ตรวจโมเดล PDFium และโฟลเดอร์ข้อมูล), `version`, `board` (คิวและเอกสารในแอป),
+`godo <ข้อความ>` (สั่งโกโดด้วยสมองที่เลือกไว้ในตั้งค่า), `models` (โมเดลของแต่ละภาษา มีแล้วหรือยัง และลิงก์ดาวน์โหลด),
+`models scan` (จัดไฟล์ที่วางในโฟลเดอร์ Models เข้าที่ ดูหัวข้อโมเดล), `models remove <ภาษา>`
 
 อื่น ๆ ที่ไม่ต้องใช้ `--cli`:
 
@@ -46,7 +46,7 @@ ingodocr.exe --cli ocr scan.pdf photo.jpg --to pdf,docx
 | --- | --- | --- |
 | `board` | — | คิวงานและเอกสารล่าสุด |
 | `read_files` | `files[]`, `merge`, `to[]`, `lang` | อ่านเข้าแอป รอเสร็จ (ไม่เกิน 2 นาที) ส่งออกไปโฟลเดอร์ผลลัพธ์ · ไม่ใส่ `lang` = ภาษาในตั้งค่า |
-| `packs`, `install_pack`, `remove_pack` | — / `lang` | ภาษาเอกสารและแพ็ก / ดาวน์โหลดแพ็ก / ลบแพ็ก |
+| `packs`, `scan_models`, `remove_pack` | — / — / `lang` | โมเดลของแต่ละภาษาและลิงก์ / สแกนโฟลเดอร์ Models (`installed`, `waiting`, `unknown`) / ลบโมเดล |
 | `document` | `id` | ข้อความของเอกสาร |
 | `search` | `query` | บรรทัดที่พบในทุกเอกสาร |
 | `export` | `id`, `to[]` | เขียนไฟล์ลงโฟลเดอร์ผลลัพธ์ |
@@ -61,12 +61,16 @@ ingodocr.exe --cli ocr scan.pdf photo.jpg --to pdf,docx
 
 `0` สำเร็จ · `1` ทำไม่สำเร็จ (ข้อผิดพลาดเป็น JSON ทาง stderr) · `2` ใส่คำสั่งผิด
 
-### แพ็กโมเดล
+### โมเดล
 
-ค้นหาตามลำดับ: ตัวแปร `INGODOCR_OPENTHAI` → `packs\OpenThai2.2-OCR-Text-20261127` ข้างโปรแกรม (ที่ตัวติดตั้งวางไว้) →
-`%LOCALAPPDATA%\INGODOCR\packs\OpenThai2.2-OCR-Text-20261127` · PDFium: `INGODOCR_PDFIUM` → ข้างโปรแกรม → `third-party\pdfium`
-แพ็กภาษา (`PP-OCRv6_small_rec`, `korean_PP-OCRv5_mobile_rec`): `packs` ในโฟลเดอร์ข้อมูลของแอป (ตั้ง `INGODOCR_PACKS` เพื่อใช้ที่อื่น)
-→ `packs` ข้างโปรแกรม แต่ละแพ็กใช้ `det.onnx` ของ OpenThai หาบรรทัด และมี `rec.onnx`, `rec_dict.txt`, `config.json`, LICENSE, NOTICE
+INGODOCR ไม่แจกโมเดลและไม่ดาวน์โหลดให้ โหลดไฟล์เองจากหน้าของเจ้าของ (ลิงก์ใน [README หัวข้อโมเดล](../README.md) หรือ `models` ในช่อง `files[].url`)
+วางใน **โฟลเดอร์ Models** `%LOCALAPPDATA%\com.ingodstudio.ingodocr\models` แบบไม่ต้องมีโฟลเดอร์ย่อย แล้วสั่ง `models scan`
+แอปตรวจขนาดและ SHA-256 แล้วย้ายเข้า `models\<ชื่อโมเดล>` เอง
+
+ค้นหาโมเดลตามลำดับ: ตัวแปร `INGODOCR_OPENTHAI` (เฉพาะโมเดลไทย) → โฟลเดอร์ Models (ตั้ง `INGODOCR_PACKS` เพื่อใช้ที่อื่น) →
+`packs` ข้างโปรแกรม → `%LOCALAPPDATA%\INGODOCR\packs` · PDFium: `INGODOCR_PDFIUM` → ข้างโปรแกรม → `third-party\pdfium`
+โมเดลจีน·ญี่ปุ่นและเกาหลี (`PP-OCRv6_small_rec`, `korean_PP-OCRv5_mobile_rec`) ใช้ `det.onnx` ของ OpenThai หาบรรทัด
+และมี `rec.onnx`, `rec_dict.txt`, `inference.yml`, `config.json`, LICENSE, NOTICE
 
 ### ไฟล์ที่ได้
 
@@ -103,10 +107,10 @@ ingodocr.exe --cli ocr scan.pdf photo.jpg --to pdf,docx
 | `--threads N` | CPU threads |
 | `--lang th\|zh-ja\|ko` | document language: `th` Thai·English (default), `zh-ja` Chinese·Japanese·English (vertical too), `ko` Korean·English · also `zh`, `ja`, `cjk`, `kr` · an unknown one exits with 2 |
 
-Other commands: `formats`, `doctor` (model pack, language packs, PDFium, data folder), `version`, `board` (the app's
-queue and documents), `godo <message>` (GODO with the brain chosen in Settings), `packs` (the document languages and
-which are installed), `packs install zh-ja` / `packs install ko` (download a language pack, SHA-256 checked, into the
-app's data folder), `packs remove <language>`.
+Other commands: `formats`, `doctor` (models, PDFium, data folder), `version`, `board` (the app's
+queue and documents), `godo <message>` (GODO with the brain chosen in Settings), `models` (each language's model, whether
+it is in place, and its download links), `models scan` (puts the files dropped in the Models folder in place; see
+Models), `models remove <language>`.
 
 Without `--cli`:
 
@@ -128,7 +132,7 @@ the answer is `{"ok":true,"result":...}`.
 | --- | --- | --- |
 | `board` | — | the queue and recent documents |
 | `read_files` | `files[]`, `merge`, `to[]`, `lang` | reads into the app, waits (up to 2 minutes), exports into the output folder · no `lang` = the settings' language |
-| `packs`, `install_pack`, `remove_pack` | — / `lang` | document languages and packs / download a pack / remove a pack |
+| `packs`, `scan_models`, `remove_pack` | — / — / `lang` | each language's model and links / scan the Models folder (`installed`, `waiting`, `unknown`) / remove a model |
 | `document` | `id` | a document's text |
 | `search` | `query` | matching lines in every document |
 | `export` | `id`, `to[]` | writes files into the output folder |
@@ -143,13 +147,18 @@ The app's data lives in `%LOCALAPPDATA%\com.ingodstudio.ingodocr` (set `INGODOCR
 
 `0` done · `1` failed (the error is JSON on stderr) · `2` wrong arguments.
 
-### Model pack
+### Models
 
-Looked for in order: `INGODOCR_OPENTHAI` → `packs\OpenThai2.2-OCR-Text-20261127` beside the program (where the installer
-puts it) → `%LOCALAPPDATA%\INGODOCR\packs\OpenThai2.2-OCR-Text-20261127`. PDFium: `INGODOCR_PDFIUM` → beside the program →
-`third-party\pdfium`. Language packs (`PP-OCRv6_small_rec`, `korean_PP-OCRv5_mobile_rec`): `packs` in the app's data
-folder (set `INGODOCR_PACKS` for another place) → `packs` beside the program. Each pack finds lines with OpenThai's
-`det.onnx` and holds `rec.onnx`, `rec_dict.txt`, `config.json`, LICENSE and NOTICE.
+INGODOCR does not distribute models and does not download them. Download the files from their owners' pages (links in
+the [README, Models](../README.md) or in `models`' `files[].url`), drop them into the **Models folder**
+`%LOCALAPPDATA%\com.ingodstudio.ingodocr\models` (no sub-folders), and run `models scan`: the app checks sizes and
+SHA-256 and moves them into `models\<model name>` itself.
+
+Models are looked for in order: `INGODOCR_OPENTHAI` (the Thai model only) → the Models folder (set `INGODOCR_PACKS` for
+another place) → `packs` beside the program → `%LOCALAPPDATA%\INGODOCR\packs`. PDFium: `INGODOCR_PDFIUM` → beside the
+program → `third-party\pdfium`. The Chinese·Japanese and Korean models (`PP-OCRv6_small_rec`,
+`korean_PP-OCRv5_mobile_rec`) find lines with OpenThai's `det.onnx` and hold `rec.onnx`, `rec_dict.txt`,
+`inference.yml`, `config.json`, LICENSE and NOTICE.
 
 ### Outputs
 

@@ -19,7 +19,7 @@ pub const OPENTHAI_PACK: &str = "OpenThai2.2-OCR-Text-20261127";
 /// A document language: which recognizer reads the page.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Lang {
-    /// Thai + English (OpenThai, installed with the app).
+    /// Thai + English (OpenThai2.2-OCR-Text; the base every other pack reads lines with).
     Th,
     /// Chinese (simplified and traditional) + Japanese + English (PP-OCRv6_small_rec pack).
     ZhJa,
@@ -105,7 +105,7 @@ pub fn set_pack_dir(dir: PathBuf) {
 }
 
 /// Folders packs are looked for in, in order: the folder `set_pack_dir` gave, INGODOCR_PACKS (the app points it at
-/// its data folder, where downloaded packs go), `packs` beside the program, `%LOCALAPPDATA%\INGODOCR\packs`.
+/// its Models folder, where the person's downloaded models are put in place), `packs` beside the program, `%LOCALAPPDATA%\INGODOCR\packs`.
 pub fn pack_dirs() -> Vec<PathBuf> {
     let mut dirs: Vec<PathBuf> = PACKS.get().cloned().into_iter().collect();
     if let Some(p) = std::env::var_os("INGODOCR_PACKS") {
@@ -144,7 +144,9 @@ pub fn find_pack(lang: Lang) -> Option<PathBuf> {
 /// Opens the engine for a language.
 pub fn open(lang: Lang, threads: usize, device: Device) -> Result<OpenThai> {
     let Some(base) = find_openthai() else {
-        bail!("model pack {OPENTHAI_PACK} not found (set INGODOCR_OPENTHAI or reinstall)")
+        bail!(
+            "model {OPENTHAI_PACK} not found: INGODOCR does not ship it; download its files into the Models folder and rescan (or set INGODOCR_OPENTHAI)"
+        )
     };
     if lang == Lang::Th {
         return OpenThai::open(&base, threads, device);

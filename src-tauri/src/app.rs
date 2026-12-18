@@ -134,8 +134,10 @@ pub fn run(files: Vec<PathBuf>) {
             phone_start,
             phone_stop,
             packs_state,
-            pack_install,
-            pack_cancel,
+            models_scan,
+            models_add,
+            models_import,
+            open_model_page,
             pack_remove
         ])
         .build(tauri::generate_context!());
@@ -143,7 +145,6 @@ pub fn run(files: Vec<PathBuf>) {
         Ok(app) => app.run(|_, event| {
             if let tauri::RunEvent::Exit = event {
                 crate::phone::stop();
-                crate::packs::cancel();
                 LOGIN_CANCEL.store(true, Ordering::Relaxed);
             }
         }),
@@ -208,6 +209,7 @@ fn app_state(core: Core_) -> Value {
         "chatgpt": { "signed_in": signed, "identity": ingod_brain::chatgpt::identity() },
         "phone": crate::phone::status(),
         "packs": crate::packs::state(),
+        "models_dir": crate::packs::root().display().to_string(),
         "credit": ingod_engine::openthai::CREDIT,
     })
 }
@@ -470,15 +472,50 @@ fn packs_state() -> Value {
     crate::packs::state()
 }
 
-/// Starts a language pack download; "pack" events follow.
+/// Rescan: puts the model files lying in the Models folder in place.
 #[tauri::command]
-fn pack_install(core: Core_, id: String) -> Res<()> {
-    crate::packs::start(&core, lang(&id)?).map_err(anyerr)
+fn models_scan() -> Res<Value> {
+    crate::packs::scan().map_err(anyerr)
 }
 
+/// Windows: model files picked with the system's dialog, copied into the Models folder, then a rescan.
 #[tauri::command]
-fn pack_cancel() {
-    crate::packs::cancel();
+async fn models_add(app: tauri::AppHandle) -> Res<Option<Value>> {
+    #[cfg(desktop)]
+    {
+        let picked = app.dialog().file().blocking_pick_files().unwrap_or_default();
+        if picked.is_empty() {
+            return Ok(None);
+        }
+        for f in picked {
+            let path = f.into_path().map_err(err)?;
+            crate::packs::import_path(&path).map_err(anyerr)?;
+        }
+        crate::packs::scan().map(Some).map_err(anyerr)
+    }
+    #[cfg(mobile)]
+    {
+        let _ = app;
+        Ok(None)
+    }
+}
+
+/// Android: one model file the person picked (the picker gives bytes), copied into the Models folder; the screen
+/// rescans once every picked file is in.
+#[tauri::command]
+fn models_import(name: String, data: String) -> Res<()> {
+    let bytes = base64::engine::general_purpose::STANDARD.decode(data.trim()).map_err(err)?;
+    crate::packs::import_bytes(&name, &bytes).map(|_| ()).map_err(anyerr)
+}
+
+/// Opens a model's page or file link (only the catalogue's own Hugging Face links) in the person's browser.
+#[tauri::command]
+fn open_model_page(url: String) -> Res<()> {
+    let known = ingod_packs::MODELS.iter().any(|m| url == m.page() || m.files.iter().any(|f| url == m.url(f)));
+    if !known {
+        return Err("not a model page INGODOCR knows".into());
+    }
+    tauri_plugin_opener::open_url(&url, None::<&str>).map_err(err)
 }
 
 #[tauri::command]

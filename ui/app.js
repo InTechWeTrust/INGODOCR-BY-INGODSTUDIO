@@ -40,7 +40,7 @@ async function refresh() {
   const ready = !!st.pack;
   $('#engine-dot').className = 'dot' + (ready ? ' ready' : '');
   $('#engine-text').textContent = ready ? t('engine_ready', { device: S.settings.mode === 'gpu' ? t('gpu') : t('cpu') }) : t('engine_missing');
-  if (!st.pack) toast(t('no_pack'), 'error', null, true);
+  if (!st.pack && !S.noPackSaid) { S.noPackSaid = true; toast(t('no_pack'), 'error', { list: [[t('go_models'), () => go('settings', 'packs'), true]] }, true); }
   if (!st.pdf_ready) toast(t('no_pdf'), 'error', null, true);
 }
 
@@ -215,7 +215,6 @@ window.addEventListener('DOMContentLoaded', async () => {
   await T.event.listen('job', (e) => onJob(e.payload));
   await T.event.listen('docs', () => reloadDocs());
   await T.event.listen('notice', (e) => toast(e.payload.kind === 'gpu_fallback' ? t('gpu_fallback') : e.payload.detail || String(e.payload.kind), e.payload.kind === 'error' ? 'error' : ''));
-  await T.event.listen('pack', (e) => onPack(e.payload));
   await T.event.listen('phone', (e) => { const g = $('#phone-got'); if (g) g.textContent = t('phone_got', { n: e.payload.received }); });
   try { await refresh(); } catch (e) { fail(e); }
   go('home');

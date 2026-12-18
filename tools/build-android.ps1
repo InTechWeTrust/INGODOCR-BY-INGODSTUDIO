@@ -2,7 +2,7 @@
 # Builds the Android app (INGODOCR-android.apk) on Windows.
 #   .\tools\build-android.ps1                         # phones (arm64): target\INGODOCR-android.apk
 #   .\tools\build-android.ps1 -Abi arm64,x86_64        # phones and the x86_64 emulator in one APK (twice the size)
-# Before the first build: .\tools\android-setup.ps1 (and -Packages), .\tools\stage-resources.ps1,
+# Before the first build: .\tools\android-setup.ps1 (and -Packages),
 # .\tools\stage-android.ps1.
 #
 # Tauri links the Rust library into the Android project with a symbolic link, which Windows allows only in
@@ -25,8 +25,8 @@ $map = @{
     arm64  = @{ tauri = 'aarch64'; triple = 'aarch64-linux-android'; abi = 'arm64-v8a'; task = 'Arm64' }
     x86_64 = @{ tauri = 'x86_64'; triple = 'x86_64-linux-android'; abi = 'x86_64'; task = 'X86_64' }
 }
-foreach ($f in 'resources\packs\OpenThai2.2-OCR-Text-20261127\det.onnx', 'resources\android\jniLibs\arm64-v8a\libpdfium.so') {
-    if (-not (Test-Path (Join-Path $root $f))) { throw "$f is missing: run tools\stage-resources.ps1 and tools\stage-android.ps1 first" }
+foreach ($f in 'resources\android\jniLibs\arm64-v8a\libpdfium.so') {
+    if (-not (Test-Path (Join-Path $root $f))) { throw "$f is missing: run tools\stage-android.ps1 first" }
 }
 $android = Join-Path $root 'src-tauri\gen\android'
 Push-Location (Join-Path $root 'src-tauri')

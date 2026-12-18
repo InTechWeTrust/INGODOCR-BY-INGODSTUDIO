@@ -2,7 +2,7 @@
 //! The language packs on the synthetic CJK pages in tests/fixtures (tools/make-fixtures.ps1, pages 9-12): character
 //! error rate against the text drawn, and reading order (columns right to left for the page set vertically).
 //! Needs the OpenThai pack and the language packs (INGODOCR_PACKS, see `ingod_engine::pack_dirs`; `cargo xtask
-//! packs <folder>` downloads them). Skipped (with a note) when they are not there.
+//! models <folder>` puts the files downloaded from each owner's page in place). Skipped (with a note) when they are not there.
 
 use ingod_engine::{Device, Lang};
 use std::path::Path;
@@ -67,7 +67,7 @@ fn packs_read_cjk_pages() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures");
     for lang in [Lang::ZhJa, Lang::Ko] {
         if ingod_engine::find_openthai().is_none() || ingod_engine::find_pack(lang).is_none() {
-            eprintln!("cjk skipped: pack {} not found (cargo xtask packs <folder>, then INGODOCR_PACKS)", lang.id());
+            eprintln!("cjk skipped: pack {} not found (cargo xtask models <folder>, then INGODOCR_PACKS)", lang.id());
             return;
         }
     }

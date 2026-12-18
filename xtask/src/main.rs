@@ -5,7 +5,7 @@
 //!   cargo xtask bench [--fast] [--lang zh-ja|ko]
 //!                                seconds per page on tests/fixtures (CPU, or the GPU when built with --features gpu);
 //!                                Thai pages for Thai, cjk_* pages for the language packs
-//!   cargo xtask packs <folder>   downloads every language pack into <folder> (point INGODOCR_PACKS at it)
+//!   cargo xtask models <folder>  puts model files downloaded from their owners' pages in place (point INGODOCR_PACKS at it)
 //! Parity with the reference runtime is a test: `cargo test -p ingod-engine --release --test parity`.
 
 use anyhow::{Result, bail};
@@ -171,27 +171,27 @@ fn main() -> Result<()> {
             };
             bench(args.iter().any(|a| a == "--fast" || a == "--gpu"), lang)
         }
-        Some("packs") => {
-            let Some(dir) = args.get(1) else { bail!("usage: cargo xtask packs <folder>") };
-            std::fs::create_dir_all(dir)?;
-            for p in &ingod_packs::PACKS {
-                let mut last = 0;
-                let dest = ingod_packs::install(
-                    p,
-                    Path::new(dir),
-                    &mut |done, total| {
-                        let pct = done * 100 / total.max(1);
-                        if pct >= last + 25 {
-                            last = pct;
-                            println!("{} {pct}%", p.lang.id());
-                        }
-                    },
-                    &|| false,
-                )?;
-                println!("packs: {} -> {}", p.lang.id(), dest.display());
+        Some("models") => {
+            // The models are not in this repository and INGODOCR downloads none: put the files from each owner's
+            // page (links below) in a folder, and this puts them in place there, as the app's Rescan does.
+            let Some(dir) = args.get(1) else { bail!("usage: cargo xtask models <folder>") };
+            let s = ingod_packs::scan(Path::new(dir))?;
+            for lang in &s.installed {
+                println!("models: {} put in place", lang.id());
+            }
+            for (lang, missing) in &s.waiting {
+                println!("models: {} still needs {}", lang.id(), missing.join(", "));
+            }
+            for m in &ingod_packs::MODELS {
+                if !Path::new(dir).join(m.folder()).is_dir() {
+                    println!("models: {} not there; download from {}", m.lang.id(), m.page());
+                    for f in m.files {
+                        println!("  {}", m.url(f));
+                    }
+                }
             }
             Ok(())
         }
-        _ => bail!("usage: cargo xtask check | bench [--fast] [--lang zh-ja|ko] | packs <folder>"),
+        _ => bail!("usage: cargo xtask check | bench [--fast] [--lang zh-ja|ko] | models <folder>"),
     }
 }

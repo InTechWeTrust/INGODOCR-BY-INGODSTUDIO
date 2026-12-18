@@ -14,15 +14,15 @@ use std::time::Instant;
 pub fn open_engine(lang: Lang, device: Device, threads: usize) -> Result<OpenThai> {
     if ingod_engine::find_openthai().is_none() {
         bail!(
-            "The Thai/English model pack ({}) is not installed. Reinstall INGODOCR, or set INGODOCR_OPENTHAI to its folder.",
+            "The Thai/English model ({}) is not in the Models folder. INGODOCR does not ship or download models: download its files from https://huggingface.co/iapp/OpenThai2.2-OCR-Text-20261127 into the Models folder, then Settings → Models → Rescan (or ingodocr.exe --cli, {{\"op\":\"scan_models\"}}).",
             ingod_engine::OPENTHAI_PACK
         );
     }
     if ingod_engine::find_pack(lang).is_none() {
         bail!(
-            "The {} language pack is not installed: Settings → Document language, or ingodocr.exe --cli packs install {}.",
+            "The {} model is not in the Models folder: download its files from {} into the Models folder, then Settings → Models → Rescan.",
             lang.id(),
-            lang.id()
+            ingod_packs::model(lang).page()
         );
     }
     ingod_engine::open(lang, threads, device)
