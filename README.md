@@ -17,6 +17,8 @@
 
 #### [**INGODOCR-android-arm64.apk · รุ่นล่าสุด**](https://github.com/InTechWeTrust/INGODOCR-BY-INGODSTUDIO/releases/latest/download/INGODOCR-android-arm64.apk) · Android 7.0 ขึ้นไป (ARM 64-bit) · ~55 MB
 
+#### [**📘 คู่มือการใช้ (ไทย)**](docs/MANUAL.md) · [**📗 Manual (English)**](docs/MANUAL.en.md) · [คำสั่ง CLI](docs/CLI.md)
+
 | | |
 | --- | --- |
 | ตัวติดตั้ง Windows | ราว 20 MB มีโมเดลภาษาไทย·อังกฤษและ PDFium ในตัว ติดตั้งแล้วใช้ได้เลย ลิงก์นี้ให้รุ่นล่าสุดเสมอ ถอนได้จาก "แอปที่ติดตั้ง" ของ Windows |
@@ -24,6 +26,17 @@
 | ภาษาเพิ่ม | จีน·ญี่ปุ่น (~20 MB) และเกาหลี (~13 MB) กดดาวน์โหลดในแอปเมื่อเลือกภาษา |
 | ยังไม่ได้เซ็น | Windows SmartScreen อาจเตือน ให้กด "ข้อมูลเพิ่มเติม" แล้ว "เรียกใช้ต่อไป" · APK เซ็นด้วยกุญแจทดสอบ |
 | SHA-256 | [SHA256SUMS.txt](https://github.com/InTechWeTrust/INGODOCR-BY-INGODSTUDIO/releases/latest/download/SHA256SUMS.txt) (รุ่นล่าสุด) · ทุกรุ่น: [Releases](https://github.com/InTechWeTrust/INGODOCR-BY-INGODSTUDIO/releases) |
+
+### 📸 หน้าตาแอป
+
+<table>
+<tr><td><img src="docs/images/screens/home.jpg" alt="หน้าแรก: ลากไฟล์มาวาง เลือกภาษาเอกสาร"></td><td><img src="docs/images/screens/review-columns.jpg" alt="ตรวจแก้ทีละบรรทัด เอกสารสองคอลัมน์"></td></tr>
+<tr><td align="center">หน้าแรก: ลากไฟล์มาวาง เลือกภาษาเอกสาร</td><td align="center">ตรวจแก้ทีละบรรทัด เอกสารสองคอลัมน์</td></tr>
+<tr><td><img src="docs/images/screens/review-table.jpg" alt="ตาราง ส่งออกเป็น Excel ได้"></td><td><img src="docs/images/screens/japanese-vertical.jpg" alt="ญี่ปุ่นแนวตั้ง อ่านจากขวาไปซ้าย"></td></tr>
+<tr><td align="center">ตาราง ส่งออกเป็น Excel ได้</td><td align="center">ญี่ปุ่นแนวตั้ง อ่านจากขวาไปซ้าย</td></tr>
+<tr><td><img src="docs/images/screens/android.jpg" alt="แอป Android"></td><td><img src="docs/images/screens/settings-dark.jpg" alt="ตั้งค่า แพ็กภาษา โหมดมืด"></td></tr>
+<tr><td align="center">แอป Android</td><td align="center">ตั้งค่า แพ็กภาษา โหมดมืด</td></tr>
+</table>
 
 > **สถานะ: 0.1.0 · P1** ตัวติดตั้ง Windows 19.7 MB และแอป Android (APK 55 MB) ใช้ได้ทันทีหลังติดตั้ง · ภาษาจีน ญี่ปุ่น เกาหลี
 > ดาวน์โหลดเมื่อเลือก · สแกนผ่านไดรเวอร์ Windows/eSCL และถ่ายรัวอัตโนมัติบนมือถือตามมาตามแผนใน [docs/PLAN.md](docs/PLAN.md)
@@ -42,13 +55,13 @@
 - **เครื่องถ่ายเอกสารและสแกนเนอร์:** ตั้ง "Scan to Folder" มาที่ **โฟลเดอร์รับสแกน** ไฟล์ใหม่ถูกอ่านและส่งออกเอง
   ใช้ได้กับเครื่องสำนักงานแทบทุกยี่ห้อโดยไม่ต้องลงไดรเวอร์
 - **มือถือ (iPhone และ Android):** สแกน QR บนจอ ถ่ายทีละหน้าแล้วส่งเข้าคอมเป็นเอกสารเดียว ไม่ต้องลงแอป
-- **แอป Android:** อ่านในมือถือเองทั้งหมด เปิดไฟล์หรือถ่ายรูป ส่งออก 5 แบบลง Documents/INGODOCR ([คู่มือข้อ 10](docs/MANUAL.md))
+- **แอป Android:** อ่านในมือถือเองทั้งหมด เปิดไฟล์หรือถ่ายรูป ส่งออก 5 แบบลง Documents/INGODOCR ([คู่มือข้อ 10](docs/MANUAL.md#10-แอป-android))
 - **โกโด (GODO):** สั่งงานด้วยภาษาไทยหรืออังกฤษ ใช้สมองในเครื่อง (LM Studio, llama.cpp, Ollama) หรือบัญชี ChatGPT ของคุณ
   สรุป แปล ส่งออก ค้นหา ทุกขั้นที่สำคัญถามก่อน · ไม่เลือกสมองก็ยังใช้ OCR ได้ครบ
 - **ไม่มีจอดำเด้ง** และ **ปิดหน้าต่าง = ปิดทุกอย่าง** (เซิร์ฟเวอร์มือถือ งานที่ค้าง และ WebView ปิดตามหมด)
 - สั่งงานจาก **CLI** ได้ทุกอย่างที่หน้าจอทำ ([docs/CLI.md](docs/CLI.md))
 
-คู่มือการใช้งาน: **[docs/MANUAL.md](docs/MANUAL.md)**
+คู่มือการใช้งาน: **[docs/MANUAL.md](docs/MANUAL.md)** (ไทย) · **[docs/MANUAL.en.md](docs/MANUAL.en.md)** (English)
 
 ### ติดตั้งและถอน
 
@@ -97,6 +110,8 @@ Markdown and TXT.
 
 #### [**INGODOCR-android-arm64.apk · latest**](https://github.com/InTechWeTrust/INGODOCR-BY-INGODSTUDIO/releases/latest/download/INGODOCR-android-arm64.apk) · Android 7.0+ (ARM 64-bit) · ~55 MB
 
+#### [**📗 User manual (English)**](docs/MANUAL.en.md) · [📘 คู่มือภาษาไทย](docs/MANUAL.md) · [CLI](docs/CLI.md)
+
 | | |
 | --- | --- |
 | Windows installer | About 20 MB with the Thai·English model and PDFium inside; ready right after installing. The link always gives the latest release. Uninstall from Windows' Installed apps. |
@@ -104,6 +119,17 @@ Markdown and TXT.
 | More languages | Chinese·Japanese (~20 MB) and Korean (~13 MB) download in the app when you pick them. |
 | Not signed yet | Windows SmartScreen may warn: choose "More info", then "Run anyway" · the APK is signed with a debug key. |
 | SHA-256 | [SHA256SUMS.txt](https://github.com/InTechWeTrust/INGODOCR-BY-INGODSTUDIO/releases/latest/download/SHA256SUMS.txt) (latest) · all releases: [Releases](https://github.com/InTechWeTrust/INGODOCR-BY-INGODSTUDIO/releases) |
+
+### 📸 Screenshots
+
+<table>
+<tr><td><img src="docs/images/screens/home.jpg" alt="Home: drop files, pick the document language"></td><td><img src="docs/images/screens/review-columns.jpg" alt="Check and fix line by line, two columns"></td></tr>
+<tr><td align="center">Home: drop files, pick the document language</td><td align="center">Check and fix line by line, two columns</td></tr>
+<tr><td><img src="docs/images/screens/review-table.jpg" alt="Tables export to Excel"></td><td><img src="docs/images/screens/japanese-vertical.jpg" alt="Vertical Japanese, read right to left"></td></tr>
+<tr><td align="center">Tables export to Excel</td><td align="center">Vertical Japanese, read right to left</td></tr>
+<tr><td><img src="docs/images/screens/android.jpg" alt="The Android app"></td><td><img src="docs/images/screens/settings-dark.jpg" alt="Settings, language packs, dark mode"></td></tr>
+<tr><td align="center">The Android app</td><td align="center">Settings, language packs, dark mode</td></tr>
+</table>
 
 > **Status: 0.1.0 · P1.** A 19.7 MB Windows installer and an Android app (55 MB APK), both ready right after
 > installing. Chinese, Japanese and Korean download when picked. Scanning through Windows drivers / eSCL and hands-free
@@ -124,13 +150,13 @@ Markdown and TXT.
   on their own. Works with almost any office machine, no driver needed.
 - **Phones (iPhone and Android):** scan the QR code on screen, take the pages, send them as one document. No app to install.
 - **Android app:** reads on the phone itself; open files or take a picture; five exports into Documents/INGODOCR
-  ([manual §10](docs/MANUAL.md)).
+  ([manual §10](docs/MANUAL.en.md#10-the-android-app)).
 - **GODO:** give orders in Thai or English, with a brain on this computer (LM Studio, llama.cpp, Ollama) or your own
   ChatGPT account: summarise, translate, export, search; important steps ask first. OCR works fully with no brain.
 - **No console windows**, and **closing the window ends everything** (phone server, jobs, WebView).
 - Everything the screen does, the **CLI** does too ([docs/CLI.md](docs/CLI.md)).
 
-User manual: **[docs/MANUAL.md](docs/MANUAL.md)**
+User manual: **[docs/MANUAL.en.md](docs/MANUAL.en.md)** (English) · **[docs/MANUAL.md](docs/MANUAL.md)** (ไทย)
 
 ### Install and uninstall
 
