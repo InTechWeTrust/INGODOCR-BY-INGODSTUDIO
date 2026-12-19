@@ -57,6 +57,7 @@ ingodocr.exe --cli ocr scan.pdf photo.jpg --to pdf,docx
 | `godo_sessions` · `godo_open` · `godo_delete` | `session` (สองตัวหลัง) | แชตที่เก็บไว้ ใหม่สุดก่อน · เปิดดูทั้งแชต · ลบ (ไปถังขยะ) |
 | `skills` · `install_skill` · `uninstall_skill` · `install_default_skills` | `path` / `name` | สกิลของโกโด · ติดตั้งจาก `.skill`/`.zip`/โฟลเดอร์ · ถอน (ไปถังขยะ) · ใส่สกิลเริ่มต้นคืน |
 | `skill_read` | `name`, `file` (ไม่ใส่ = `SKILL.md`) | อ่านสกิล |
+| `chatgpt_login` | | เชื่อมบัญชี ChatGPT แบบเดียวกับปุ่มในตั้งค่า: พิมพ์ลิงก์และรหัส รอจนกด Allow (ไม่เกิน 15 นาที) · คำสั่งสั้น `login` |
 
 ข้อมูลของแอปอยู่ที่ `%LOCALAPPDATA%\com.ingodstudio.ingodocr` (ตั้ง `INGODOCR_DATA` เพื่อใช้ที่อื่น)
 
@@ -146,6 +147,7 @@ the answer is `{"ok":true,"result":...}`.
 | `godo_sessions` · `godo_open` · `godo_delete` | `session` (the last two) | saved chats, newest first · one whole chat · delete (Recycle Bin) |
 | `skills` · `install_skill` · `uninstall_skill` · `install_default_skills` | `path` / `name` | GODO's skills · install a `.skill`/`.zip`/folder · uninstall (Recycle Bin) · put the default skill back |
 | `skill_read` | `name`, `file` (default `SKILL.md`) | read a skill |
+| `chatgpt_login` | | connect ChatGPT as Settings does: prints the link and code, waits for Allow (15 minutes at most) · short command `login` |
 
 The app's data lives in `%LOCALAPPDATA%\com.ingodstudio.ingodocr` (set `INGODOCR_DATA` for another place).
 

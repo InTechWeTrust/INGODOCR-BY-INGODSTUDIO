@@ -283,11 +283,12 @@ fn run(core: &Arc<Core>, s: &mut Session, mut steps: Vec<Step>) -> Outcome {
     }
     fold(&brain, s);
     let rounds = if s.autopilot { AUTOPILOT_ROUNDS } else { ROUNDS };
+    let mut pushed = false;
     for _ in 0..rounds {
         if stopping() {
             return finish(core, s, steps, "stopped", STOPPED.into());
         }
-        let mut convo = vec![Message::new("system", system_prompt(&settings, &brain, &s.recap))];
+        let mut convo = vec![Message::new("system", system_prompt(&settings, &brain, &s.recap, s.autopilot))];
         let skip = s.messages.len().saturating_sub(KEEP_MESSAGES);
         convo.extend(s.messages.iter().skip(skip).cloned());
         let answer = match ingod_brain::chat(&brain, &convo) {
@@ -301,8 +302,18 @@ fn run(core: &Arc<Core>, s: &mut Session, mut steps: Vec<Step>) -> Outcome {
         s.messages.push(Message::new("assistant", answer.clone()));
         let (say, call) = parse(&answer);
         let Some(call) = call else {
+            // Said what it would do but called no tool: push once, as INGODVDO does.
+            if !pushed && !finished(&answer) {
+                pushed = true;
+                if !say.is_empty() {
+                    note(core, s, &mut steps, step("say", say, None));
+                }
+                s.messages.push(Message::new("user", PUSH));
+                continue;
+            }
             return finish(core, s, steps, "replied", say);
         };
+        pushed = false;
         if !say.is_empty() {
             note(core, s, &mut steps, step("say", say.clone(), None));
         }
@@ -370,7 +381,12 @@ fn fold(brain: &ingod_brain::Settings, s: &mut Session) {
     }
 }
 
-fn system_prompt(settings: &crate::settings::Settings, brain: &ingod_brain::Settings, recap: &str) -> String {
+fn system_prompt(
+    settings: &crate::settings::Settings,
+    brain: &ingod_brain::Settings,
+    recap: &str,
+    autopilot: bool,
+) -> String {
     let skills = crate::skills::summary();
     let skills = if skills.trim().is_empty() { "(none installed)".to_string() } else { skills };
     let recap = if recap.trim().is_empty() {
@@ -381,9 +397,9 @@ fn system_prompt(settings: &crate::settings::Settings, brain: &ingod_brain::Sett
     format!(
         r#"You are GODO (โกโด), the assistant inside INGODOCR, an OCR app for Thai, English, Chinese, Japanese and Korean documents on the person's computer.
 Answer in the language of the person's latest message (Thai to Thai, English to English), short and plain.
-You act only through these tools. To use one, answer with ONE JSON object and nothing else:
+You act only through these tools. To use one, answer with ONE JSON object and nothing else (one tool per answer: the app runs it and shows you the TOOL RESULT before your next answer; never write results you have not seen yet):
 {{"say": "<one short line to the person>", "tool": {{"op": "<name>", ...}}}}
-When you are done, answer {{"say": "<your answer>"}} (no tool).
+When the request is finished, or you need the person to choose something, answer {{"say": "<your answer>", "done": true}} (no tool). Never answer only with what you are about to do: run it with "tool" in the same answer.
 Tools:
 - board {{}}: the reading queue and the recent documents (ids, names, pages, unsure lines).
 - read_files {{"files": ["C:\\path\\a.pdf"], "merge": false, "to": ["pdf","docx"], "lang": "th"}}: read pictures or PDF files; waits up to 2 minutes. "lang": "th" (Thai+English), "zh-ja" (Chinese+Japanese), "ko" (Korean); leave it out for the settings' language ({lang}). Languages whose model is in place: {langs}.
@@ -399,8 +415,13 @@ Rules: never invent text that is not in a document; never change numbers, amount
 Before a job of several steps (reading and exporting, summarising, translating, tables), read the matching installed skill with skill_read once and follow it (ingodocr-workflow for the order of operations and house rules).
 Installed skills:
 {skills}
-Output folder: {out}. Default export formats: {fmts}.{recap}"#,
+Output folder: {out}. Default export formats: {fmts}.{auto}{recap}"#,
         out = settings.output,
+        auto = if autopilot {
+            "\nAutopilot is on: the person has already allowed every step, including sending a document's text to ChatGPT. Do not ask for permission; run the steps and finish the request."
+        } else {
+            ""
+        },
         fmts = settings.formats.join(", "),
         lang = settings.doc_lang,
         asks = if brain.provider == Provider::Chatgpt { " Asks first: the text goes to ChatGPT." } else { "" },
@@ -414,12 +435,33 @@ Output folder: {out}. Default export formats: {fmts}.{recap}"#,
 }
 
 /// The "say" text and the tool call of an answer; a reply that is not JSON is plain text.
+const PUSH: &str = "You said what you would do but called no tool. If there is a step to run, answer now with the tool in \"tool\". If the request is finished, or you need the person to choose something, answer with \"done\": true.";
+
+/// The answer says it is finished (`"done": true`), or is not the JSON form at all (plain text is a final answer).
+fn finished(answer: &str) -> bool {
+    match first_object(answer) {
+        Some(v) => v["done"].as_bool().unwrap_or(false),
+        None => true,
+    }
+}
+
+/// The first JSON object in an answer. Some brains (GPT-6 Luna) send several objects one after another, or wrap
+/// them in a code fence: GODO runs the first one, and the brain sends the next one after reading its result.
+fn first_object(answer: &str) -> Option<Value> {
+    let t = answer.trim();
+    t.match_indices('{').find_map(|(i, _)| {
+        serde_json::Deserializer::from_str(&t[i..])
+            .into_iter::<Value>()
+            .next()
+            .and_then(Result::ok)
+            .filter(|v| v.is_object() && (v.get("say").is_some() || v.get("tool").is_some()))
+    })
+}
+
 fn parse(answer: &str) -> (String, Option<Value>) {
     let t = answer.trim();
-    let json =
-        t.find('{').and_then(|a| t.rfind('}').map(|b| &t[a..=b])).and_then(|s| serde_json::from_str::<Value>(s).ok());
-    match json {
-        Some(v) if v.is_object() && (v.get("say").is_some() || v.get("tool").is_some()) => {
+    match first_object(t) {
+        Some(v) => {
             let say = v["say"].as_str().unwrap_or("").trim().to_string();
             let call = v.get("tool").filter(|c| c["op"].is_string()).cloned();
             (say, call)
@@ -667,5 +709,12 @@ mod tests {
         let (say, call) = parse("{\"say\":\"เสร็จแล้ว\"}");
         assert_eq!(say, "เสร็จแล้ว");
         assert!(call.is_none());
+        assert!(!finished("{\"say\":\"ขออ่านสกิลก่อน\"}"), "an intention with no tool gets a push");
+        assert!(finished("{\"say\":\"เสร็จแล้ว\",\"done\":true}"));
+        assert!(finished("สวัสดีครับ"));
+        let (say, call) = parse(
+            "{\"say\":\"a\",\"tool\":{\"op\":\"skill_read\",\"name\":\"x\"}}{\"say\":\"b\",\"tool\":{\"op\":\"board\"}}",
+        );
+        assert_eq!((say.as_str(), call.unwrap()["op"].as_str()), ("a", Some("skill_read")));
     }
 }

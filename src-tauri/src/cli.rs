@@ -22,6 +22,7 @@ Usage:
                                               files from each owner's page in the Models folder, then scan)
   ingodocr.exe --cli godo <message>           (GODO, with its brain: GPT-6 Luna high by default)
   ingodocr.exe --cli skills                   (GODO's installed skills)
+  ingodocr.exe --cli login                    (connect ChatGPT: prints a link and a code, waits for Allow)
   ingodocr.exe --watch                        (read the hot folders without a window)
   ingodocr.exe [files...]                     (open the window and read the files)
   ingodocr.exe --cli            (one JSON request on stdin, e.g. {\"op\":\"ocr\",\"files\":[\"a.png\"],\"to\":\"pdf\"})
@@ -73,6 +74,7 @@ pub fn run(args: &[String]) -> Result<()> {
         "godo" if args.len() > 1 => run_json(&json!({ "op": "godo", "message": args[1..].join(" ") })),
         "board" => run_json(&json!({ "op": "board" })),
         "skills" => run_json(&json!({ "op": "skills" })),
+        "login" => run_json(&json!({ "op": "chatgpt_login" })),
         "models" | "packs" => match (args.get(1).map(String::as_str), args.get(2)) {
             (None, _) => run_json(&json!({ "op": "packs" })),
             (Some("scan"), _) => run_json(&json!({ "op": "scan_models" })),
@@ -168,6 +170,19 @@ fn run_json(req: &Value) -> Result<()> {
                 }
             };
             emit(&json!({ "ok": out.outcome != "brain_trouble", "godo": out }))
+        }
+        Some("chatgpt_login") => {
+            // Device sign-in, as Settings → GODO's brain → Connect: prints the link and code, waits up to 15 minutes.
+            let _core = Core::open()?;
+            ingod_brain::chatgpt::device_login(
+                |code| {
+                    let _ = emit(&json!({ "ok": true, "url": code.url, "code": code.code }));
+                    use std::io::Write;
+                    let _ = std::io::stdout().flush();
+                },
+                || false,
+            )?;
+            emit(&json!({ "ok": true, "signed_in": true, "identity": ingod_brain::chatgpt::identity() }))
         }
         Some("godo_sessions") => emit(&json!({ "ok": true, "sessions": godo::sessions(&*Core::open()?) })),
         Some("godo_open") => {
