@@ -11,5 +11,6 @@ pub fn prepare(data: &Path) -> Result<()> {
     crate::store::set_data_dir(data.to_path_buf());
     crate::packs::init();
     ingod_engine::set_pack_dir(crate::packs::root());
+    crate::skills::first_start();
     Ok(())
 }

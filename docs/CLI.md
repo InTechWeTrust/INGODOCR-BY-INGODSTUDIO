@@ -24,7 +24,7 @@ ingodocr.exe --cli ocr scan.pdf photo.jpg --to pdf,docx
 | `--lang th\|zh-ja\|ko` | ภาษาเอกสาร: `th` ไทย·อังกฤษ (ค่าเริ่ม), `zh-ja` จีน·ญี่ปุ่น·อังกฤษ (รวมแนวตั้ง), `ko` เกาหลี·อังกฤษ · ชื่ออื่นที่รับได้ เช่น `zh`, `ja`, `cjk`, `kr` · ภาษาที่ไม่รู้จักออกด้วยรหัส 2 |
 
 คำสั่งอื่น: `formats`, `doctor` (ตรวจโมเดล PDFium และโฟลเดอร์ข้อมูล), `version`, `board` (คิวและเอกสารในแอป),
-`godo <ข้อความ>` (สั่งโกโดด้วยสมองที่เลือกไว้ในตั้งค่า), `models` (โมเดลของแต่ละภาษา มีแล้วหรือยัง และลิงก์ดาวน์โหลด),
+`godo <ข้อความ>` (สั่งโกโดด้วยสมองของโกโด ค่าเริ่ม GPT-6 Luna high), `skills` (สกิลของโกโด), `models` (โมเดลของแต่ละภาษา มีแล้วหรือยัง และลิงก์ดาวน์โหลด),
 `models scan` (จัดไฟล์ที่วางในโฟลเดอร์ Models เข้าที่ ดูหัวข้อโมเดล), `models remove <ภาษา>`
 
 อื่น ๆ ที่ไม่ต้องใช้ `--cli`:
@@ -53,7 +53,10 @@ ingodocr.exe --cli ocr scan.pdf photo.jpg --to pdf,docx
 | `save_text` | `name`, `text`, `ext` (`md`/`txt`) | บันทึกไฟล์ใหม่ (ไม่ทับไฟล์เดิม) |
 | `rename`, `delete_document`, `cancel_job` | `id` / `job` | เปลี่ยนชื่อ / ลบสำเนาในแอป / ยกเลิกงาน |
 | `get_settings`, `save_settings` | `settings` (ใส่เฉพาะฟิลด์ที่จะเปลี่ยน) | อ่าน/บันทึกการตั้งค่า |
-| `godo` | `message`, `session`, `autopilot` หรือ `session` + `approve` | คุยกับโกโด; `outcome`: `replied`, `approval` (รอคำตอบ), `brain_trouble`, `stopped` |
+| `godo` | `message`, `session`, `autopilot` หรือ `session` + `approve` | คุยกับโกโด (สมองเริ่มต้น GPT-6 Luna high); `outcome`: `replied`, `approval` (รอคำตอบ), `paused` (ครบ 16 รอบ พิมพ์ทำต่อ), `stopped`, `brain_trouble` |
+| `godo_sessions` · `godo_open` · `godo_delete` | `session` (สองตัวหลัง) | แชตที่เก็บไว้ ใหม่สุดก่อน · เปิดดูทั้งแชต · ลบ (ไปถังขยะ) |
+| `skills` · `install_skill` · `uninstall_skill` · `install_default_skills` | `path` / `name` | สกิลของโกโด · ติดตั้งจาก `.skill`/`.zip`/โฟลเดอร์ · ถอน (ไปถังขยะ) · ใส่สกิลเริ่มต้นคืน |
+| `skill_read` | `name`, `file` (ไม่ใส่ = `SKILL.md`) | อ่านสกิล |
 
 ข้อมูลของแอปอยู่ที่ `%LOCALAPPDATA%\com.ingodstudio.ingodocr` (ตั้ง `INGODOCR_DATA` เพื่อใช้ที่อื่น)
 
@@ -108,7 +111,7 @@ ingodocr.exe --cli ocr scan.pdf photo.jpg --to pdf,docx
 | `--lang th\|zh-ja\|ko` | document language: `th` Thai·English (default), `zh-ja` Chinese·Japanese·English (vertical too), `ko` Korean·English · also `zh`, `ja`, `cjk`, `kr` · an unknown one exits with 2 |
 
 Other commands: `formats`, `doctor` (models, PDFium, data folder), `version`, `board` (the app's
-queue and documents), `godo <message>` (GODO with the brain chosen in Settings), `models` (each language's model, whether
+queue and documents), `godo <message>` (GODO with its brain, GPT-6 Luna high by default), `skills` (GODO's skills), `models` (each language's model, whether
 it is in place, and its download links), `models scan` (puts the files dropped in the Models folder in place; see
 Models), `models remove <language>`.
 
@@ -139,7 +142,10 @@ the answer is `{"ok":true,"result":...}`.
 | `save_text` | `name`, `text`, `ext` (`md`/`txt`) | saves a new file (never overwrites) |
 | `rename`, `delete_document`, `cancel_job` | `id` / `job` | rename / remove the app's copy / cancel |
 | `get_settings`, `save_settings` | `settings` (only the fields to change) | read / save settings |
-| `godo` | `message`, `session`, `autopilot`, or `session` + `approve` | talk to GODO; `outcome`: `replied`, `approval` (waiting for an answer), `brain_trouble`, `stopped` |
+| `godo` | `message`, `session`, `autopilot`, or `session` + `approve` | talk to GODO (default brain GPT-6 Luna, high); `outcome`: `replied`, `approval` (waiting for an answer), `paused` (16 rounds used: say continue), `stopped`, `brain_trouble` |
+| `godo_sessions` · `godo_open` · `godo_delete` | `session` (the last two) | saved chats, newest first · one whole chat · delete (Recycle Bin) |
+| `skills` · `install_skill` · `uninstall_skill` · `install_default_skills` | `path` / `name` | GODO's skills · install a `.skill`/`.zip`/folder · uninstall (Recycle Bin) · put the default skill back |
+| `skill_read` | `name`, `file` (default `SKILL.md`) | read a skill |
 
 The app's data lives in `%LOCALAPPDATA%\com.ingodstudio.ingodocr` (set `INGODOCR_DATA` for another place).
 

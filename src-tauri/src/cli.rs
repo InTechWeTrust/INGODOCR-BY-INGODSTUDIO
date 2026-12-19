@@ -20,7 +20,8 @@ Usage:
   ingodocr.exe --cli formats | doctor | version | board
   ingodocr.exe --cli models [scan|remove <th|zh-ja|ko>]  (models: INGODOCR ships and downloads none; put the
                                               files from each owner's page in the Models folder, then scan)
-  ingodocr.exe --cli godo <message>           (GODO, with the brain chosen in Settings)
+  ingodocr.exe --cli godo <message>           (GODO, with its brain: GPT-6 Luna high by default)
+  ingodocr.exe --cli skills                   (GODO's installed skills)
   ingodocr.exe --watch                        (read the hot folders without a window)
   ingodocr.exe [files...]                     (open the window and read the files)
   ingodocr.exe --cli            (one JSON request on stdin, e.g. {\"op\":\"ocr\",\"files\":[\"a.png\"],\"to\":\"pdf\"})
@@ -71,6 +72,7 @@ pub fn run(args: &[String]) -> Result<()> {
         "doctor" => doctor(),
         "godo" if args.len() > 1 => run_json(&json!({ "op": "godo", "message": args[1..].join(" ") })),
         "board" => run_json(&json!({ "op": "board" })),
+        "skills" => run_json(&json!({ "op": "skills" })),
         "models" | "packs" => match (args.get(1).map(String::as_str), args.get(2)) {
             (None, _) => run_json(&json!({ "op": "packs" })),
             (Some("scan"), _) => run_json(&json!({ "op": "scan_models" })),
@@ -167,6 +169,31 @@ fn run_json(req: &Value) -> Result<()> {
             };
             emit(&json!({ "ok": out.outcome != "brain_trouble", "godo": out }))
         }
+        Some("godo_sessions") => emit(&json!({ "ok": true, "sessions": godo::sessions(&*Core::open()?) })),
+        Some("godo_open") => {
+            let id = req.get("session").and_then(Value::as_str).ok_or_else(|| usage("godo_open needs \"session\""))?;
+            emit(&json!({ "ok": true, "chat": godo::open(&*Core::open()?, id)? }))
+        }
+        Some("godo_delete") => {
+            let id =
+                req.get("session").and_then(Value::as_str).ok_or_else(|| usage("godo_delete needs \"session\""))?;
+            godo::delete(&*Core::open()?, id)?;
+            emit(&json!({ "ok": true, "deleted": id }))
+        }
+        Some("skills") => {
+            emit(&json!({ "ok": true, "folder": crate::skills::folder()?, "skills": crate::skills::list()? }))
+        }
+        Some("install_skill") => {
+            let path = req.get("path").and_then(Value::as_str).ok_or_else(|| usage("install_skill needs \"path\""))?;
+            emit(&json!({ "ok": true, "installed": crate::skills::install_from(std::path::Path::new(path))? }))
+        }
+        Some("uninstall_skill") => {
+            let name =
+                req.get("name").and_then(Value::as_str).ok_or_else(|| usage("uninstall_skill needs \"name\""))?;
+            crate::skills::uninstall(name)?;
+            emit(&json!({ "ok": true, "uninstalled": name }))
+        }
+        Some("install_default_skills") => emit(&json!({ "ok": true, "installed": crate::skills::install_defaults()? })),
         Some("get_settings") => emit(&json!({ "ok": true, "settings": Core::open()?.settings() })),
         Some("save_settings") => {
             let core = Core::open()?;
@@ -193,7 +220,7 @@ fn run_json(req: &Value) -> Result<()> {
         }
         Some(
             op @ ("board" | "read_files" | "document" | "search" | "export" | "save_text" | "rename" | "cancel_job"
-            | "delete_document"),
+            | "delete_document" | "skill_read"),
         ) => {
             let core = Core::open()?;
             let _ = op;

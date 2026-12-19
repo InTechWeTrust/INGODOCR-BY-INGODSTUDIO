@@ -197,6 +197,7 @@ function renderSettings(root, focus) {
     S.info.mobile ? null : h('div', { class: 'card field', id: 'hot' }, h('div', { class: 'label' }, t('set_hot')), h('div', { class: 'muted' }, t('hot_help')), folders,
       h('div', {}, h('button', { onclick: async () => { const f = await call('pick_folder'); if (f && !s.hot_folders.includes(f)) { s.hot_folders.push(f); drawFolders(); } } }, t('add_folder')))),
     h('div', { class: 'card' }, brainBox),
+    skillsCard(),
     h('div', { class: 'card field' }, h('div', { class: 'label' }, t('set_keep')),
       h('input', { type: 'number', min: 0, max: 3650, value: s.keep_days, style: 'width:120px', onchange: (e) => { s.keep_days = Math.max(0, parseInt(e.target.value, 10) || 0); } })),
     h('div', { class: 'row' }, h('button', { class: 'primary', onclick: async () => {
@@ -208,4 +209,41 @@ function renderSettings(root, focus) {
       h('p', {}, 'PDFium (BSD-3-Clause / Apache-2.0) · ONNX Runtime (MIT) · Anuphan, Mali (OFL)'),
       h('p', {}, t('license')), h('p', { class: 'muted' }, t('data_folder') + ': ' + S.info.data))));
   if (focus) setTimeout(() => document.getElementById(focus)?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 30);
+}
+
+// ---------- GODO's skills (as INGODVDO) ----------
+function skillsCard() {
+  const card = h('div', { class: 'card field', id: 'skills' });
+  const installed = (name) => { toast(t('skill_installed', { name })); draw(); };
+  async function draw() {
+    let list = [];
+    try { list = await call('skills_list'); } catch (e) { fail(e); }
+    const fileInput = h('input', { type: 'file', accept: '.skill,.zip', hidden: true, onchange: async (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      const data = btoa(Array.from(new Uint8Array(await f.arrayBuffer()), (b) => String.fromCharCode(b)).join(''));
+      try { installed(await call('skill_install_bytes', { data })); } catch (err) { fail(err); }
+    } });
+    const pick = (folder) => async () => {
+      if (S.info.mobile) { fileInput.click(); return; }
+      try { const name = await call('skill_pick', { folder }); if (name) installed(name); } catch (e) { fail(e); }
+    };
+    card.replaceChildren(...[
+      h('div', { class: 'label' }, t('skills')),
+      h('div', { class: 'muted' }, t('skills_help')),
+      list.length ? list.map((s) => h('div', { class: 'skill-row' },
+        h('div', { style: 'flex:1;min-width:0' }, h('strong', {}, s.name), s.default ? h('span', { class: 'muted' }, ' · ' + t('skill_default')) : null,
+          h('div', { class: 'muted', style: 'font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap', title: s.description }, s.description)),
+        h('button', { class: 'small danger', onclick: async () => {
+          if (!confirm(t('confirm_uninstall_skill', { name: s.name }))) return;
+          try { await call('skill_uninstall', { name: s.name }); draw(); } catch (e) { fail(e); }
+        } }, t('skill_uninstall')))) : h('p', { class: 'muted' }, t('skills_none')),
+      h('div', { class: 'row' },
+        h('button', { onclick: pick(false) }, t('skill_file')),
+        S.info.mobile ? null : h('button', { onclick: pick(true) }, t('skill_folder')),
+        list.some((s) => s.default) ? null : h('button', { onclick: async () => { try { await call('skills_defaults'); draw(); } catch (e) { fail(e); } } }, t('skills_defaults')),
+        fileInput)].flat());
+  }
+  draw();
+  return card;
 }

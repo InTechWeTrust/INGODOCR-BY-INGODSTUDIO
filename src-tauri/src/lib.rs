@@ -16,12 +16,14 @@ mod ocr;
 mod packs;
 mod phone;
 mod settings;
+mod skills;
 mod store;
 
 /// Windows: the window, or the CLI (`--cli`, `--watch`, `--version`, `--help`).
 #[cfg(desktop)]
 pub fn desktop_main() {
     packs::init();
+    skills::first_start();
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
         Some("--cli") => {

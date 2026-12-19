@@ -29,6 +29,9 @@ pub struct Settings {
     /// Pictures from several files become one document (rapid scanning of a stack).
     pub merge_drops: bool,
     pub brain: ingod_brain::Settings,
+    /// GODO's own brain (the list under its header): "settings" (as Settings → GODO's brain), "off", "local" or
+    /// "chatgpt" with a model and effort of its own.
+    pub godo_brain: GodoBrain,
     /// The person closed the "GODO can use a brain" notice: do not show it again.
     pub brain_notice_closed: bool,
     pub theme: String,
@@ -47,6 +50,7 @@ impl Default for Settings {
             hot_folders: Vec::new(),
             merge_drops: false,
             brain: ingod_brain::Settings::default(),
+            godo_brain: GodoBrain::default(),
             brain_notice_closed: false,
             theme: "light".into(),
         }
@@ -69,6 +73,20 @@ pub fn default_output() -> PathBuf {
         return shared;
     }
     crate::store::data_dir().join("out")
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct GodoBrain {
+    pub source: String,
+    pub model: String,
+    pub effort: String,
+}
+
+impl Default for GodoBrain {
+    fn default() -> Self {
+        Self { source: "settings".into(), model: String::new(), effort: String::new() }
+    }
 }
 
 impl Settings {
@@ -103,6 +121,12 @@ impl Settings {
         }
         self.hot_folders.retain(|f| !f.trim().is_empty());
         self.hot_folders.dedup();
+        if !matches!(self.godo_brain.source.as_str(), "settings" | "off" | "local" | "chatgpt") {
+            self.godo_brain = GodoBrain::default();
+        }
+        if !matches!(self.brain.effort.as_str(), "low" | "medium" | "high") {
+            self.brain.effort = "high".into();
+        }
         if !matches!(self.theme.as_str(), "light" | "dark") {
             self.theme = "light".into();
         }

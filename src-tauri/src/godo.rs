@@ -1,8 +1,12 @@
 // Copyright © 2026 INGODSTUDIO. SPDX-License-Identifier: BUSL-1.1. See LICENSE for the Additional Use Grant.
 //! GODO (โกโด), INGODOCR's agent, as in INGODVDO: the person types in Thai or English; GODO works step by step
-//! with the same operations as the CLI and shows every step. Steps that send a document's text to ChatGPT, read
-//! more than 50 pages, cancel or delete ask "Allow / Don't allow" first (or run straight on with autopilot).
-//! With no brain chosen GODO still understands a few plain commands (help, queue, read <file>, export <format>).
+//! with the same operations as the CLI and shows every step as it happens ("godo" events). Steps that send a
+//! document's text to ChatGPT, read more than 50 pages, cancel or delete ask "Allow / Don't allow" first (or run
+//! straight on with autopilot). Stop ends the turn after the current step. One request may take 16 brain rounds
+//! (64 with autopilot); then GODO pauses and the person can say "continue". Long chats are folded into a short
+//! recap. GODO reads installed skills (`skill_read`) and may use its own brain (Settings → GODO's brain, or the
+//! list under its header). Chats are kept in `<data>\godo`: listed, reopened and deleted from the panel.
+//! With no brain, or ChatGPT not connected yet, GODO still understands a few plain commands.
 
 use crate::core::{Core, Request};
 use anyhow::{Context, Result, bail};
@@ -12,25 +16,54 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-const MAX_STEPS: usize = 8;
+const ROUNDS: usize = 16;
+const AUTOPILOT_ROUNDS: usize = 64;
 const KEEP_MESSAGES: usize = 30;
+/// When the chat holds more messages than this, the older ones are folded into the recap.
+const FOLD_AFTER: usize = 40;
+/// Messages kept word for word after folding.
+const FOLD_KEEP: usize = 12;
 const DOC_CHARS: usize = 12_000;
+const SKILL_CHARS: usize = 26_000;
+
+static STOP: AtomicBool = AtomicBool::new(false);
+
+/// The person pressed Stop: the turn ends after the current step.
+pub fn stop() {
+    STOP.store(true, Ordering::Relaxed);
+}
+
+fn stopping() -> bool {
+    STOP.load(Ordering::Relaxed)
+}
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Session {
     pub id: String,
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub updated: u64,
+    /// What the brain sees (older ones folded into `recap`).
     pub messages: Vec<Message>,
+    /// What the screen shows: every message and step, in order.
+    #[serde(default)]
+    pub lines: Vec<Step>,
     /// A step waiting for the person's answer.
     pub pending: Option<Value>,
     #[serde(default)]
     pub autopilot: bool,
+    /// Older messages in a few sentences, so long chats stay within the brain's context.
+    #[serde(default)]
+    pub recap: String,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Step {
-    /// say, tool, result, error
+    /// me (the person), say, tool, result, error, reply
     pub kind: String,
     pub text: String,
     pub ok: Option<bool>,
@@ -39,7 +72,7 @@ pub struct Step {
 #[derive(Clone, Debug, Serialize)]
 pub struct Outcome {
     pub session: String,
-    /// replied, approval, brain_trouble, stopped
+    /// replied, approval, paused, stopped, brain_trouble
     pub outcome: String,
     pub steps: Vec<Step>,
     pub reply: String,
@@ -50,36 +83,155 @@ fn step(kind: &str, text: impl Into<String>, ok: Option<bool>) -> Step {
     Step { kind: kind.into(), text: text.into(), ok }
 }
 
-fn load(core: &Core, id: &str) -> Session {
-    let ok = !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric());
-    ok.then(|| std::fs::read(core.store.root().join("godo").join(format!("{id}.json"))).ok())
-        .flatten()
-        .and_then(|b| serde_json::from_slice(&b).ok())
-        .unwrap_or_else(|| Session { id: crate::store::new_id(), ..Default::default() })
+/// A step of this turn: kept for the reply, kept in the chat, and sent to the screen as it happens.
+fn note(core: &Core, s: &mut Session, steps: &mut Vec<Step>, st: Step) {
+    core.emit("godo", json!({ "session": s.id, "line": st }));
+    s.lines.push(st.clone());
+    steps.push(st);
 }
 
-fn save(core: &Core, s: &Session) {
+fn dir(core: &Core) -> PathBuf {
+    core.store.root().join("godo")
+}
+
+fn valid_id(id: &str) -> bool {
+    !id.is_empty() && id.len() <= 64 && id.chars().all(|c| c.is_ascii_alphanumeric())
+}
+
+fn read_session(core: &Core, id: &str) -> Option<Session> {
+    valid_id(id)
+        .then(|| std::fs::read(dir(core).join(format!("{id}.json"))).ok())
+        .flatten()
+        .and_then(|b| serde_json::from_slice::<Session>(&b).ok())
+        .map(with_lines)
+}
+
+fn load(core: &Core, id: &str) -> Session {
+    read_session(core, id).unwrap_or_else(|| Session { id: crate::store::new_id(), ..Default::default() })
+}
+
+fn save(core: &Core, s: &mut Session) {
+    s.updated = crate::store::now();
+    let _ = std::fs::create_dir_all(dir(core));
     let _ = crate::store::write_atomic(
-        &core.store.root().join("godo").join(format!("{}.json", s.id)),
+        &dir(core).join(format!("{}.json", s.id)),
         &serde_json::to_vec(s).unwrap_or_default(),
     );
 }
 
+/// A chat saved by an older INGODOCR has messages but no screen lines: make them from the messages.
+fn with_lines(mut s: Session) -> Session {
+    if s.lines.is_empty() {
+        for m in &s.messages {
+            match m.role.as_str() {
+                "user" if !m.content.starts_with("TOOL RESULT") => s.lines.push(step("me", m.content.clone(), None)),
+                "assistant" => {
+                    let (say, call) = parse(&m.content);
+                    if let Some(call) = call {
+                        if !say.is_empty() {
+                            s.lines.push(step("say", say, None));
+                        }
+                        s.lines.push(step("tool", describe(&call), None));
+                    } else if !say.is_empty() {
+                        s.lines.push(step("reply", say, None));
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    if s.title.is_empty() {
+        s.title =
+            s.lines.iter().find(|l| l.kind == "me").map(|l| l.text.chars().take(48).collect()).unwrap_or_default();
+    }
+    s
+}
+
+/// The saved chats, newest first.
+pub fn sessions(core: &Core) -> Value {
+    let mut list: Vec<Session> = std::fs::read_dir(dir(core))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| {
+            let name = e.file_name().to_string_lossy().into_owned();
+            name.strip_suffix(".json").and_then(|id| read_session(core, id))
+        })
+        .filter(|s| !s.lines.is_empty())
+        .collect();
+    list.sort_by_key(|s| std::cmp::Reverse(s.updated));
+    json!(
+        list.iter()
+            .map(|s| json!({ "id": s.id, "title": s.title, "updated": s.updated, "lines": s.lines.len() }))
+            .collect::<Vec<_>>()
+    )
+}
+
+/// One saved chat, for the screen.
+pub fn open(core: &Core, id: &str) -> Result<Value> {
+    let s = read_session(core, id).context("This chat is not there any more")?;
+    Ok(json!({ "id": s.id, "title": s.title, "lines": s.lines, "pending": s.pending, "autopilot": s.autopilot }))
+}
+
+/// Deletes a saved chat (to the Recycle Bin on Windows).
+pub fn delete(core: &Core, id: &str) -> Result<()> {
+    if !valid_id(id) {
+        bail!("Unknown chat");
+    }
+    let path = dir(core).join(format!("{id}.json"));
+    if !path.is_file() {
+        return Ok(());
+    }
+    #[cfg(windows)]
+    if trash::delete(&path).is_ok() {
+        return Ok(());
+    }
+    std::fs::remove_file(&path).with_context(|| format!("remove {}", path.display()))
+}
+
+/// The brain GODO uses: Settings → GODO's brain, unless GODO's own choice says otherwise.
+pub fn brain(settings: &crate::settings::Settings) -> ingod_brain::Settings {
+    let mut b = settings.brain.clone();
+    let own = &settings.godo_brain;
+    match own.source.as_str() {
+        "off" => b.provider = Provider::Off,
+        "local" => b.provider = Provider::Local,
+        "chatgpt" => {
+            b.provider = Provider::Chatgpt;
+            if !own.model.trim().is_empty() {
+                b.chatgpt_model = own.model.trim().to_string();
+            }
+            if !own.effort.trim().is_empty() {
+                b.effort = own.effort.trim().to_string();
+            }
+        }
+        _ => {}
+    }
+    b
+}
+
 /// A new message from the person.
 pub fn message(core: &Arc<Core>, session: Option<&str>, text: &str, autopilot: Option<bool>) -> Outcome {
+    STOP.store(false, Ordering::Relaxed);
     let mut s = load(core, session.unwrap_or(""));
     if let Some(a) = autopilot {
         s.autopilot = a;
     }
     s.pending = None;
-    s.messages.push(Message::new("user", text.trim()));
+    let text = text.trim();
+    if s.title.is_empty() {
+        s.title = text.chars().take(48).collect();
+    }
+    s.messages.push(Message::new("user", text));
+    s.lines.push(step("me", text, None));
     let out = run(core, &mut s, Vec::new());
-    save(core, &s);
+    save(core, &mut s);
     out
 }
 
 /// The person's answer to a step that asked first.
 pub fn approve(core: &Arc<Core>, session: &str, yes: bool) -> Outcome {
+    STOP.store(false, Ordering::Relaxed);
     let mut s = load(core, session);
     let Some(call) = s.pending.take() else {
         return Outcome {
@@ -90,82 +242,168 @@ pub fn approve(core: &Arc<Core>, session: &str, yes: bool) -> Outcome {
             pending: None,
         };
     };
-    let mut steps = vec![step("tool", describe(&call), None)];
+    let mut steps = Vec::new();
+    note(core, &mut s, &mut steps, step("tool", describe(&call), None));
     let result = if yes {
         tool(core, &call).unwrap_or_else(|e| json!({ "error": format!("{e:#}") }))
     } else {
         json!({ "refused": "the person did not allow this step" })
     };
-    steps.push(step("result", short(&result), Some(yes && result.get("error").is_none())));
+    note(core, &mut s, &mut steps, step("result", short(&result), Some(yes && !failed(&result))));
     s.messages.push(Message::new("user", format!("TOOL RESULT {}", result)));
     let out = run(core, &mut s, steps);
-    save(core, &s);
+    save(core, &mut s);
     out
+}
+
+fn finish(core: &Core, s: &mut Session, mut steps: Vec<Step>, outcome: &str, reply: String) -> Outcome {
+    if !reply.is_empty() && outcome != "approval" && outcome != "brain_trouble" {
+        note(core, s, &mut steps, step("reply", reply.clone(), None));
+    }
+    Outcome { session: s.id.clone(), outcome: outcome.into(), steps, reply, pending: s.pending.clone() }
 }
 
 fn run(core: &Arc<Core>, s: &mut Session, mut steps: Vec<Step>) -> Outcome {
     let settings = core.settings();
-    if settings.brain.provider == Provider::Off {
-        let reply = plain(core, s.messages.last().map(|m| m.content.as_str()).unwrap_or(""), &mut steps);
+    let brain = brain(&settings);
+    let not_connected = brain.provider == Provider::Chatgpt && !ingod_brain::chatgpt::signed_in();
+    if brain.provider == Provider::Off || not_connected {
+        let last = s.messages.last().map(|m| m.content.clone()).unwrap_or_default();
+        let before = steps.len();
+        let mut reply = plain(core, &last, &mut steps, not_connected);
+        for st in &steps[before..] {
+            core.emit("godo", json!({ "session": s.id, "line": st }));
+            s.lines.push(st.clone());
+        }
+        if not_connected {
+            reply = format!("{reply}\n\n{}", NOT_CONNECTED);
+        }
         s.messages.push(Message::new("assistant", reply.clone()));
-        return Outcome { session: s.id.clone(), outcome: "replied".into(), steps, reply, pending: None };
+        return finish(core, s, steps, "replied", reply);
     }
-    for _ in 0..MAX_STEPS {
-        let mut convo = vec![Message::new("system", system_prompt(&settings))];
+    fold(&brain, s);
+    let rounds = if s.autopilot { AUTOPILOT_ROUNDS } else { ROUNDS };
+    for _ in 0..rounds {
+        if stopping() {
+            return finish(core, s, steps, "stopped", STOPPED.into());
+        }
+        let mut convo = vec![Message::new("system", system_prompt(&settings, &brain, &s.recap))];
         let skip = s.messages.len().saturating_sub(KEEP_MESSAGES);
         convo.extend(s.messages.iter().skip(skip).cloned());
-        let answer = match ingod_brain::chat(&settings.brain, &convo) {
+        let answer = match ingod_brain::chat(&brain, &convo) {
             Ok(a) => a,
             Err(e) => {
                 let reply = format!("{e:#}");
-                steps.push(step("error", reply.clone(), Some(false)));
-                return Outcome { session: s.id.clone(), outcome: "brain_trouble".into(), steps, reply, pending: None };
+                note(core, s, &mut steps, step("error", reply.clone(), Some(false)));
+                return finish(core, s, steps, "brain_trouble", reply);
             }
         };
         s.messages.push(Message::new("assistant", answer.clone()));
         let (say, call) = parse(&answer);
-        if !say.is_empty() && call.is_some() {
-            steps.push(step("say", say.clone(), None));
-        }
         let Some(call) = call else {
-            return Outcome { session: s.id.clone(), outcome: "replied".into(), steps, reply: say, pending: None };
+            return finish(core, s, steps, "replied", say);
         };
-        if needs_approval(core, &call) && !s.autopilot {
+        if !say.is_empty() {
+            note(core, s, &mut steps, step("say", say.clone(), None));
+        }
+        if needs_approval(core, &brain, &call) && !s.autopilot {
             s.pending = Some(call.clone());
             let reply = format!("{}\n{}", say, describe(&call)).trim().to_string();
-            return Outcome { session: s.id.clone(), outcome: "approval".into(), steps, reply, pending: Some(call) };
+            return finish(core, s, steps, "approval", reply);
         }
-        steps.push(step("tool", describe(&call), None));
+        if stopping() {
+            return finish(core, s, steps, "stopped", STOPPED.into());
+        }
+        note(core, s, &mut steps, step("tool", describe(&call), None));
         let result = tool(core, &call).unwrap_or_else(|e| json!({ "error": format!("{e:#}") }));
-        steps.push(step("result", short(&result), Some(result.get("error").is_none())));
-        s.messages.push(Message::new("user", format!("TOOL RESULT {}", result)));
+        let limit = if call["op"] == "skill_read" { SKILL_CHARS } else { 4_000 };
+        let shown = clip(&result.to_string(), limit);
+        note(core, s, &mut steps, step("result", short(&result), Some(!failed(&result))));
+        s.messages.push(Message::new("user", format!("TOOL RESULT {shown}")));
     }
-    let reply = "หยุดไว้ก่อน: ทำครบ 8 ขั้นแล้ว พิมพ์ \"ทำต่อ\" ถ้าต้องการ · Paused after 8 steps; say \"continue\".".to_string();
-    Outcome { session: s.id.clone(), outcome: "stopped".into(), steps, reply, pending: None }
+    finish(core, s, steps, "paused", PAUSED.into())
 }
 
-fn system_prompt(settings: &crate::settings::Settings) -> String {
+const STOPPED: &str = "หยุดแล้ว บอกได้เลยว่าจะให้ทำอะไรต่อ · Stopped. Tell me what to do next.";
+const PAUSED: &str =
+    "พักไว้ก่อน ทำไปหลายขั้นแล้ว พิมพ์ \"ทำต่อ\" ถ้าจะให้ทำต่อ · I paused after many steps; say \"continue\" and I will carry on.";
+const NOT_CONNECTED: &str = "สมองเริ่มต้นของโกโดคือ GPT-6 Luna (high) ผ่านบัญชี ChatGPT ของคุณ ยังไม่ได้เชื่อมบัญชี เชื่อมได้ที่ ตั้งค่า → สมองของ GODO · GODO's default brain is GPT-6 Luna (high) through your ChatGPT account, which is not connected yet: Settings → GODO's brain.";
+
+/// A result failed when it carries a non-empty "error" (read_files always has the key, null when it went well).
+fn failed(result: &Value) -> bool {
+    result.get("error").is_some_and(|e| !e.is_null())
+}
+
+fn clip(text: &str, limit: usize) -> String {
+    if text.chars().count() <= limit {
+        return text.to_owned();
+    }
+    format!("{} …(cut)", text.chars().take(limit).collect::<String>())
+}
+
+/// Folds the older messages of a long chat into the recap (one extra brain call).
+fn fold(brain: &ingod_brain::Settings, s: &mut Session) {
+    if s.messages.len() <= FOLD_AFTER {
+        return;
+    }
+    let upto = s.messages.len() - FOLD_KEEP;
+    let text: String = s.messages[..upto]
+        .iter()
+        .map(|m| format!("{}: {}", m.role.to_uppercase(), clip(&m.content, 600)))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let ask = vec![
+        Message::new("system", "You condense a work chat so an assistant can continue it. Reply with plain text only."),
+        Message::new(
+            "user",
+            format!(
+                "Previous summary:\n{}\n\nNew lines:\n{text}\n\nWrite one updated summary of at most 150 words. Keep every document id and name, file path, job number, what the person wants that is not finished, and what failed.",
+                s.recap
+            ),
+        ),
+    ];
+    if let Ok(summary) = ingod_brain::chat(brain, &ask)
+        && !summary.trim().is_empty()
+    {
+        s.recap = summary.trim().to_string();
+        s.messages.drain(..upto);
+    }
+}
+
+fn system_prompt(settings: &crate::settings::Settings, brain: &ingod_brain::Settings, recap: &str) -> String {
+    let skills = crate::skills::summary();
+    let skills = if skills.trim().is_empty() { "(none installed)".to_string() } else { skills };
+    let recap = if recap.trim().is_empty() {
+        String::new()
+    } else {
+        format!("\nEarlier in this chat (summary):\n{}\n", recap.trim())
+    };
     format!(
         r#"You are GODO (โกโด), the assistant inside INGODOCR, an OCR app for Thai, English, Chinese, Japanese and Korean documents on the person's computer.
-Answer in the person's language (Thai or English), short and plain.
+Answer in the language of the person's latest message (Thai to Thai, English to English), short and plain.
 You act only through these tools. To use one, answer with ONE JSON object and nothing else:
 {{"say": "<one short line to the person>", "tool": {{"op": "<name>", ...}}}}
 When you are done, answer {{"say": "<your answer>"}} (no tool).
 Tools:
 - board {{}}: the reading queue and the recent documents (ids, names, pages, unsure lines).
-- read_files {{"files": ["C:\\path\\a.pdf"], "merge": false, "to": ["pdf","docx"], "lang": "th"}}: read pictures or PDF files; waits up to 2 minutes. "lang": "th" (Thai+English), "zh-ja" (Chinese+Japanese), "ko" (Korean); leave it out for the settings' language ({lang}). Installed languages: {langs}.
-- document {{"id": "<doc id>"}}: the text of a read document (first {DOC_CHARS} characters).
+- read_files {{"files": ["C:\\path\\a.pdf"], "merge": false, "to": ["pdf","docx"], "lang": "th"}}: read pictures or PDF files; waits up to 2 minutes. "lang": "th" (Thai+English), "zh-ja" (Chinese+Japanese), "ko" (Korean); leave it out for the settings' language ({lang}). Languages whose model is in place: {langs}.
+- document {{"id": "<doc id>"}}: the text of a read document (first {DOC_CHARS} characters).{asks}
 - search {{"query": "<words>"}}: find lines in every document.
 - export {{"id": "<doc id>", "to": ["pdf","md","docx","xlsx","txt"]}}: write files into the output folder.
 - save_text {{"name": "<file name>", "text": "<content>", "ext": "md"}}: save a new text file (a summary, translation, or table you made) into the output folder. Never overwrites.
 - rename {{"id": "<doc id>", "name": "<new name>"}}
-- cancel_job {{"job": <number>}}
-- delete_document {{"id": "<doc id>"}}: removes INGODOCR's copy (the original and exported files stay).
-Rules: never invent text that is not in a document; never change numbers, amounts, ID numbers or names when you correct OCR text; summaries and translations go to save_text as new files.
-Output folder: {out}. Default export formats: {fmts}."#,
+- cancel_job {{"job": <number>}} (asks first)
+- delete_document {{"id": "<doc id>"}}: removes INGODOCR's copy (the original and exported files stay). Asks first.
+- skill_read {{"name": "<skill>", "file": "<optional path inside it>"}}: read an installed skill.
+Rules: never invent text that is not in a document; never change numbers, amounts, ID numbers or names when you correct OCR text; summaries and translations go to save_text as new files. Use ids from tool results only. If a step failed, read why and try another way; do not repeat the same failing step.
+Before a job of several steps (reading and exporting, summarising, translating, tables), read the matching installed skill with skill_read once and follow it (ingodocr-workflow for the order of operations and house rules).
+Installed skills:
+{skills}
+Output folder: {out}. Default export formats: {fmts}.{recap}"#,
         out = settings.output,
         fmts = settings.formats.join(", "),
         lang = settings.doc_lang,
+        asks = if brain.provider == Provider::Chatgpt { " Asks first: the text goes to ChatGPT." } else { "" },
         langs = ingod_engine::Lang::ALL
             .iter()
             .filter(|l| ingod_engine::find_pack(**l).is_some())
@@ -190,10 +428,10 @@ fn parse(answer: &str) -> (String, Option<Value>) {
     }
 }
 
-fn needs_approval(core: &Core, call: &Value) -> bool {
+fn needs_approval(_core: &Core, brain: &ingod_brain::Settings, call: &Value) -> bool {
     match call["op"].as_str().unwrap_or("") {
         "cancel_job" | "delete_document" => true,
-        "document" => core.settings().brain.provider == Provider::Chatgpt,
+        "document" => brain.provider == Provider::Chatgpt,
         "read_files" => files_of(call).iter().map(|f| ingod_docio::page_count(f).unwrap_or(1)).sum::<usize>() > 50,
         _ => false,
     }
@@ -218,6 +456,7 @@ fn describe(call: &Value) -> String {
         "board" => "ดูคิวและเอกสาร · look at the queue",
         "search" => "ค้นหา · search",
         "rename" => "เปลี่ยนชื่อ · rename",
+        "skill_read" => "อ่านสกิล · read a skill",
         _ => op,
     };
     format!("{what} {args}")
@@ -313,6 +552,10 @@ pub fn tool(core: &Arc<Core>, call: &Value) -> Result<Value> {
             core.emit("docs", json!(null));
             Ok(json!({ "deleted": true }))
         }
+        "skill_read" => {
+            let name = call["name"].as_str().context("\"name\" is missing")?;
+            Ok(json!({ "skill": name, "text": crate::skills::read(name, call["file"].as_str())? }))
+        }
         other => bail!("GODO has no tool '{other}'"),
     }
 }
@@ -330,7 +573,7 @@ fn board(core: &Core) -> Value {
 }
 
 /// GODO without a brain: a few plain commands.
-fn plain(core: &Arc<Core>, text: &str, steps: &mut Vec<Step>) -> String {
+fn plain(core: &Arc<Core>, text: &str, steps: &mut Vec<Step>, not_connected: bool) -> String {
     let t = text.to_lowercase();
     let files: Vec<PathBuf> = text
         .split(['"', '\n'])
@@ -369,6 +612,9 @@ fn plain(core: &Arc<Core>, text: &str, steps: &mut Vec<Step>) -> String {
         None
     };
     let Some(call) = call else {
+        if not_connected {
+            return "ตอนนี้โกโดทำได้แค่คำสั่งง่าย ๆ: วางพาธไฟล์ (ในเครื่องหมาย \" \") เพื่ออ่าน · \"ส่งออก docx\" · \"คิว\"\nFor now GODO knows only plain commands: a quoted file path to read it, \"export docx\", \"queue\".".into();
+        }
         return "ยังไม่ได้เลือกสมองให้ GODO จึงทำได้แค่คำสั่งง่าย ๆ:\n• วางพาธไฟล์ (ในเครื่องหมาย \" \") เพื่ออ่าน\n• \"ส่งออก docx\" เพื่อส่งออกเอกสารล่าสุด\n• \"คิว\" เพื่อดูงาน\nเลือกสมองได้ที่ ตั้งค่า → สมอง GODO\n\nNo brain is chosen, so GODO knows only plain commands: a quoted file path to read it, \"export docx\", \"queue\". Pick a brain in Settings → GODO's brain.".into();
     };
     steps.push(step("tool", describe(&call), None));

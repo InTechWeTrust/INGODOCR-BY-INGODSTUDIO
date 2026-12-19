@@ -85,9 +85,9 @@ takes (click one to see its result).
 
 | Choice | When |
 | --- | --- |
-| No brain | Default; OCR works fully, GODO knows plain commands (a quoted file path, "export docx", "queue") |
+| No brain | OCR works fully, GODO knows plain commands (a quoted file path, "export docx", "queue") |
 | On this computer | LM Studio, llama.cpp, llama-swap or Ollama is running (default `http://127.0.0.1:1234/v1`); nothing leaves the computer. **Load list** to pick a model |
-| ChatGPT account | **Connect ChatGPT** opens OpenAI's page; sign in and enter the code the app shows. The sign-in stays on this computer |
+| ChatGPT account | **Default: GPT-6 Luna at high effort.** **Connect ChatGPT** opens OpenAI's page; sign in and enter the code the app shows. The sign-in stays on this computer. Until it is connected GODO uses plain commands |
 
 On first start a small notice offers a brain (and the local server, when one answers). **✕** = never ask again; it is
 always in Settings.
@@ -95,6 +95,11 @@ always in Settings.
 **Steps that ask first:** deleting a document, cancelling a job, reading over 50 pages, and (with ChatGPT) sending a
 document's text to OpenAI. Tick **Go on without asking** to let GODO run straight through. GODO cannot change settings
 or delete your original files.
+
+**In GODO's panel:** the list under the header is this chat's brain (As in Settings, This PC, or any GPT model with its
+effort) · **☰** earlier chats (reopen or delete) · **＋** new chat · **Stop** ends after the current step · after 16
+brain rounds GODO pauses: say "continue". **Skills:** Settings → GODO's skills installs a `.skill` / `.zip` or a folder
+with `SKILL.md`; `ingodocr-workflow` comes with the app. Details: [GODO.md](GODO.md)
 
 ## 7. Settings (all of them)
 

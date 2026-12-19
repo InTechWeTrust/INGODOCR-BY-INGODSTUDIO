@@ -36,10 +36,13 @@
   <div class="godo-head">
     <img src="godo.png" alt="">
     <div class="godo-who"><span class="pet">โกโด GODO</span><small id="godo-brain"></small></div>
-    <button class="small" id="godo-new" data-t="godo_new"></button>
+    <button class="small" id="godo-chats" aria-label="chats">☰</button>
+    <button class="small" id="godo-new" aria-label="new">＋</button>
     <button class="small" id="godo-close" aria-label="close">✕</button>
   </div>
+  <div class="godo-brainbar" id="godo-brainbar"></div>
   <div class="godo-privacy" id="godo-privacy" hidden data-t="godo_privacy"></div>
+  <div class="godo-chatlist" id="godo-chatlist" hidden></div>
   <div class="godo-lines" id="godo-lines"></div>
   <div class="godo-approval" id="godo-approval" hidden>
     <p id="godo-ask"></p>
@@ -49,7 +52,8 @@
     <textarea id="godo-text" rows="3"></textarea>
     <div class="godo-row">
       <label class="godo-auto"><input type="checkbox" id="godo-auto"><span data-t="autopilot"></span></label>
-      <button class="primary" type="submit" data-t="send"></button>
+      <button class="danger" type="button" id="godo-stop" data-t="stop" hidden></button>
+      <button class="primary" type="submit" id="godo-send" data-t="send"></button>
     </div>
   </form>
 </aside>

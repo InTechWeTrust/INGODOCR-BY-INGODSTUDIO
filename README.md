@@ -76,8 +76,9 @@
   ใช้ได้กับเครื่องสำนักงานแทบทุกยี่ห้อโดยไม่ต้องลงไดรเวอร์
 - **มือถือ (iPhone และ Android):** สแกน QR บนจอ ถ่ายทีละหน้าแล้วส่งเข้าคอมเป็นเอกสารเดียว ไม่ต้องลงแอป
 - **แอป Android:** อ่านในมือถือเองทั้งหมด เปิดไฟล์หรือถ่ายรูป ส่งออก 5 แบบลง Documents/INGODOCR ([คู่มือข้อ 10](docs/MANUAL.md#10-แอป-android))
-- **โกโด (GODO):** สั่งงานด้วยภาษาไทยหรืออังกฤษ ใช้สมองในเครื่อง (LM Studio, llama.cpp, Ollama) หรือบัญชี ChatGPT ของคุณ
-  สรุป แปล ส่งออก ค้นหา ทุกขั้นที่สำคัญถามก่อน · ไม่เลือกสมองก็ยังใช้ OCR ได้ครบ
+- **โกโด (GODO):** สั่งงานด้วยภาษาไทยหรืออังกฤษ สมองเริ่มต้น GPT-6 Luna (high) ผ่านบัญชี ChatGPT ของคุณ หรือสมองในเครื่อง
+  (LM Studio, llama.cpp, Ollama) สรุป แปล ส่งออก ค้นหา ทุกขั้นที่สำคัญถามก่อน · แชตก่อนหน้า ปุ่มหยุด สกิล แบบ INGODVDO
+  ([docs/GODO.md](docs/GODO.md)) · ไม่เชื่อมสมองก็ยังใช้ OCR ได้ครบ
 - **ไม่มีจอดำเด้ง** และ **ปิดหน้าต่าง = ปิดทุกอย่าง** (เซิร์ฟเวอร์มือถือ งานที่ค้าง และ WebView ปิดตามหมด)
 - สั่งงานจาก **CLI** ได้ทุกอย่างที่หน้าจอทำ ([docs/CLI.md](docs/CLI.md))
 
@@ -193,8 +194,9 @@ Markdown and TXT.
 - **Phones (iPhone and Android):** scan the QR code on screen, take the pages, send them as one document. No app to install.
 - **Android app:** reads on the phone itself; open files or take a picture; five exports into Documents/INGODOCR
   ([manual §10](docs/MANUAL.en.md#10-the-android-app)).
-- **GODO:** give orders in Thai or English, with a brain on this computer (LM Studio, llama.cpp, Ollama) or your own
-  ChatGPT account: summarise, translate, export, search; important steps ask first. OCR works fully with no brain.
+- **GODO:** give orders in Thai or English. Default brain: GPT-6 Luna (high) through your own ChatGPT account, or a brain
+  on this computer (LM Studio, llama.cpp, Ollama): summarise, translate, export, search; important steps ask first. Earlier
+  chats, Stop and skills as in INGODVDO ([docs/GODO.md](docs/GODO.md)). OCR works fully with no brain.
 - **No console windows**, and **closing the window ends everything** (phone server, jobs, WebView).
 - Everything the screen does, the **CLI** does too ([docs/CLI.md](docs/CLI.md)).
 

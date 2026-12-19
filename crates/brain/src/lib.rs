@@ -1,6 +1,7 @@
 // Copyright © 2026 INGODSTUDIO. SPDX-License-Identifier: BUSL-1.1. See LICENSE for the Additional Use Grant.
-//! GODO's brain, chosen by the person (never on by itself): a local OpenAI-compatible server (LM Studio,
-//! llama-server, llama-swap, Ollama's /v1) or their own ChatGPT plan signed in on this computer.
+//! GODO's brain: the person's own ChatGPT plan signed in on this computer (the default, GPT-6 Luna at high effort;
+//! nothing is sent until the account is connected) or a local OpenAI-compatible server (LM Studio, llama-server,
+//! llama-swap, Ollama's /v1).
 //! INGODOCR's OCR never needs the brain; it only powers GODO's conversation.
 
 pub mod chatgpt;
@@ -11,13 +12,17 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::path::PathBuf;
 
+/// GODO's default brain (owner, 20 Dec 2026): GPT-6 Luna at high effort, through the person's own ChatGPT account.
+/// Until the account is connected GODO answers plain commands and says how to connect it.
+pub const DEFAULT_CHATGPT_MODEL: &str = "gpt-6-luna";
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Provider {
     /// No brain: GODO still answers simple commands (see the app's godo module).
-    #[default]
     Off,
     Local,
+    #[default]
     Chatgpt,
 }
 
@@ -38,11 +43,11 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
-            provider: Provider::Off,
+            provider: Provider::Chatgpt,
             local_url: "http://127.0.0.1:1234/v1".into(),
             local_model: String::new(),
-            chatgpt_model: String::new(),
-            effort: "low".into(),
+            chatgpt_model: DEFAULT_CHATGPT_MODEL.into(),
+            effort: "high".into(),
         }
     }
 }

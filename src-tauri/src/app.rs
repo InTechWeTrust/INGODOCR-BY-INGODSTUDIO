@@ -126,6 +126,15 @@ pub fn run(files: Vec<PathBuf>) {
             search_docs,
             godo_send,
             godo_approve,
+            godo_stop,
+            godo_sessions,
+            godo_open,
+            godo_delete,
+            skills_list,
+            skill_pick,
+            skill_install_bytes,
+            skill_uninstall,
+            skills_defaults,
             brain_models,
             brain_probe,
             chatgpt_login,
@@ -405,6 +414,71 @@ async fn godo_send(
 async fn godo_approve(app: tauri::AppHandle, session: String, yes: bool) -> Res<Value> {
     let core = Arc::clone(&app.state::<Arc<Core>>());
     blocking(move || Ok(json!(crate::godo::approve(&core, &session, yes)))).await
+}
+
+/// Stop: GODO ends its turn after the current step.
+#[tauri::command]
+fn godo_stop() {
+    crate::godo::stop();
+}
+
+#[tauri::command]
+fn godo_sessions(core: Core_) -> Value {
+    crate::godo::sessions(&core)
+}
+
+#[tauri::command]
+fn godo_open(core: Core_, id: String) -> Res<Value> {
+    crate::godo::open(&core, &id).map_err(anyerr)
+}
+
+#[tauri::command]
+fn godo_delete(core: Core_, id: String) -> Res<Value> {
+    crate::godo::delete(&core, &id).map_err(anyerr)?;
+    Ok(crate::godo::sessions(&core))
+}
+
+#[tauri::command]
+fn skills_list() -> Res<Value> {
+    crate::skills::list().map(|l| json!(l)).map_err(anyerr)
+}
+
+/// Windows: a `.skill` / `.zip` file, or a skill folder (`folder: true`), picked with the system's dialog.
+#[tauri::command]
+async fn skill_pick(app: tauri::AppHandle, folder: bool) -> Res<Option<String>> {
+    #[cfg(desktop)]
+    {
+        let d = app.dialog().file();
+        let picked = if folder {
+            d.blocking_pick_folder()
+        } else {
+            d.add_filter("Skill", &["skill", "zip"]).blocking_pick_file()
+        };
+        let Some(path) = picked.and_then(|p| p.into_path().ok()) else { return Ok(None) };
+        blocking(move || crate::skills::install_from(&path)).await.map(Some)
+    }
+    #[cfg(mobile)]
+    {
+        let _ = (app, folder);
+        Ok(None)
+    }
+}
+
+/// Android: a `.skill` / `.zip` archive picked on the phone (bytes).
+#[tauri::command]
+fn skill_install_bytes(data: String) -> Res<String> {
+    let bytes = base64::engine::general_purpose::STANDARD.decode(data.trim()).map_err(err)?;
+    crate::skills::install_bytes(&bytes).map_err(anyerr)
+}
+
+#[tauri::command]
+fn skill_uninstall(name: String) -> Res<()> {
+    crate::skills::uninstall(&name).map_err(anyerr)
+}
+
+#[tauri::command]
+fn skills_defaults() -> Res<Vec<String>> {
+    crate::skills::install_defaults().map_err(anyerr)
 }
 
 #[tauri::command]
